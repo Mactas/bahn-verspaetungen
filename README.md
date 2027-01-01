@@ -43,12 +43,16 @@ unter `webapp/cache/` zwischengespeichert (nicht im Repository).
 
 - **Eingabemaske** mit Autocomplete über ~5.250 Bahnhöfe (alle EVA-Nummern je Name,
   diakritik-unabhängig: „Koeln" findet „Köln Hbf")
-- **Datumsbereich**, Mindestverspätung, Zugarten (ICE, IC, EC, ECE, RJ, RJX, FLX, NJ, EN, TGV)
+- **Datumsbereich**, Mindestverspätung (Voreinstellung **60 min**), Zugarten
+  (ICE, IC, EC, ECE, RJ, RJX, FLX, NJ, EN, TGV)
 - **Wertung** der Verspätung: `max(Ankunft, Abfahrt)`, `Ankunft am Ziel` oder `Abfahrt am Start`
 - **Statistik-Karten** (Fahrten, gelistete Verspätungen, Ausfälle, Mittel/Median/P90/Max,
   Anteil ≤ 6 min), sortierbare Tabelle mit Soll-/Ist-Zeiten, Endziel, Hinweise
   (Ausfall, Ersatzzug, Zusatzhalt)
 - **CSV-Export** der Ergebnisliste
+- **Fahrgastrechte-Formular**: für jede Fahrt mit ≥ 60 min Verspätung (oder Ausfall) das offizielle
+  DB-PDF automatisch ausfüllen und herunterladen – Kontakt-, Ticket- und Bankdaten werden einmalig
+  eingegeben und im Browser gespeichert (Cookie, localStorage als Rückfall)
 - **Datenquellen-Umschalter**: Hugging Face (Standard, ohne Anmeldung, ab 2024-07) oder
   Mobilithek (Bahn-Vorhersage, 2021–2025, Login + freigegebenes Abonnement nötig)
 
@@ -80,6 +84,7 @@ Ausführliche Dokumentation:
 
 - [webapp/README.md](webapp/README.md) – Server-Variante, API, Mobilithek-Anbindung
 - [webapp/standalone/README.md](webapp/standalone/README.md) – eigenständige HTML-Version
+- [docs/fahrgastrechte.md](docs/fahrgastrechte.md) – Fahrgastrechte-Formular im Detail
 - [docs/quellen.md](docs/quellen.md) – recherchierte Datenquellen, Fallstricke, Grenzen
 
 ## Repository-Aufbau
@@ -89,9 +94,13 @@ webapp/
   app.py                 FastAPI-Server (Job-Verwaltung, API-Endpunkte, CORS)
   core.py                Stationssuche, Monats-Download, DuckDB-Abfrage, Statistik
   mobilithek.py          Mobilithek-Anbindung (Login, Download, Normalisierung)
-  static/index.html      Weboberfläche
   start.sh               Startskript
   build_stations.py      erzeugt stations.json (Bahnhofsindex)
+  static/
+    index.html           Weboberfläche der Server-Variante
+    fahrgastrechte.js    Formular ausfüllen (gemeinsam für beide Varianten)
+    pdf-lib.bundle.js    PDF-Bibliothek (gebündelt, MIT)
+  fgform.py              lädt die DB-Formular-Vorlage (nicht im Repository)
   standalone/            eigenständige HTML-Version
     browser-core.js      Abfragelogik (Row-Group-Auswahl, Paaren, Statistik)
     template.html        Oberfläche der Einzeldatei
@@ -99,9 +108,10 @@ webapp/
     selftest.mjs         Browser-Selbsttest (headless Chromium)
 docs/
   quellen.md             Schema, Fallstricke, Grenzen der Datenquellen
+  fahrgastrechte.md      Formular, Anspruchsberechnung, Datenschutz
 .github/workflows/
   ci.yml                 Syntaxprüfung (Python + JavaScript)
-  build-artefakte.yml    baut die Artefakte + GitHub-Pages-Deploy
+  build-artefakte.yml    baut die generierten Artefakte
 requirements.txt         Python-Abhängigkeiten der Server-Variante
 ```
 
@@ -111,8 +121,27 @@ Nicht im Repository, weil generiert (oder zu groß):
 |---|---|---|
 | `webapp/stations.json` | ~330 kB | `python3 webapp/build_stations.py` (erzeugt der Server auch selbst beim ersten Start) |
 | `webapp/standalone/hyparquet.bundle.js` | ~186 kB | `python3 webapp/standalone/build.py --rebuild-lib` |
-| `webapp/standalone/verspaetungen_browser.html` | ~400 kB | `python3 webapp/standalone/build.py` |
+| `webapp/standalone/verspaetungen_browser.html` | ~1 MB | `python3 webapp/standalone/build.py` (enthält pdf-lib + Formular) |
+| `webapp/static/pdf-lib.bundle.js` | ~440 kB | `python3 webapp/standalone/build.py --rebuild-lib` |
+| `webapp/static/fahrgastrechte_formular_vorlage.pdf` | ~92 kB | `python3 webapp/fgform.py` (lädt das DB-Formular) |
 | `webapp/cache/` | bis ~700 MB | automatisch beim ersten Abruf |
+
+## Fahrgastrechte-Formular
+
+Für jede Fahrt mit **≥ 60 min Verspätung** (oder Ausfall) füllt das Tool das offizielle
+DB-Formular (Formular 2025, AcroForm, 60 Felder) automatisch aus und lädt es herunter.
+Näheres in [docs/fahrgastrechte.md](docs/fahrgastrechte.md).
+
+Kurzfassung:
+
+1. Im Abschnitt **Fahrgastrechte-Formular** einmalig Person, Ticket (digital / BahnCard 100 /
+   Zeitkarte / BahnBonus / anderes), Bankverbindung und optionale Zusatzangaben eintragen
+   → **„Angaben speichern“**. Die Daten landen als **Cookie** (+ localStorage als Rückfall)
+   im Browser – beim nächsten Besuch sind sie wieder da.
+2. Abfrage starten – die Mindestverspätung steht per Voreinstellung auf **60 min**.
+3. In der Ergebnistabelle auf **„PDF“** klicken (oder **„Fahrgastrechte-PDFs“** für alle
+   anspruchsberechtigten Fahrten auf einmal).
+4. **Unterschreiben, Belege beilegen, verfahren** – die Einreichung bleibt beim Menschen.
 
 ## Zugangsdaten
 
@@ -132,3 +161,4 @@ Datenrechte liegen bei den jeweiligen Anbietern:
 - Mobilithek-Datensatz: **ODbL** – Credits: Bahn-Vorhersage, Deutsche Bahn, OpenStreetMap,
   Trainline, DELFI
 - Parquet-Reader im Browser: [hyparquet](https://github.com/hyparam/hyparquet) (MIT)
+- PDF-Bibliothek: [pdf-lib](https://pdf-lib.js.org/) (MIT)
