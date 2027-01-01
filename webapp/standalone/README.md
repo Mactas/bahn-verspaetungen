@@ -13,7 +13,7 @@ Die Datei ist ein Build-Erzeugnis und nicht im Repository (siehe `.gitignore`):
 # Bahnhofsindex (~330 kB, einmalig)
 python3 webapp/build_stations.py 2026-10 2026-11
 
-# Parquet-Bibliothek bündeln + HTML bauen (braucht node/npm)
+# Bibliotheken bündeln, Formular-Vorlage laden + HTML bauen (braucht node/npm)
 python3 webapp/standalone/build.py --rebuild-lib
 
 xdg-open webapp/standalone/verspaetungen_browser.html
@@ -37,6 +37,7 @@ Bahnhofsliste, Logik – steckt in der Datei.
 | Übertragung | **HTTP-Range-Requests**: gelesen werden nur die Row-Groups, deren Zeitstatistiken das Fenster überlappen, und davon nur 17 der 23 Spalten |
 | Bahnhöfe | 5.255 Namen mit allen EVA-Nummern, inline (≈166 kB) |
 | Rechnen | vollständig lokal im Browser; Joinen der Halte über `id` ohne Haltenummer (`ride_key`), Verspätung = `*_change_time − *_planned_time` |
+| Fahrgastrechte | `pdf-lib` (MIT, inline) füllt das DB-Formular 2025; Vorlage beim Bauen per `fgform.py` geladen und als base64 eingebettet; Personendaten im Cookie/localStorage (`fahrgastrechte.js`) |
 
 ### Datenquelle wählen
 
@@ -51,9 +52,6 @@ Die Mobilithek-API sendet **keine CORS-Header** – ein reiner Browser-Aufruf is
 möglich; die HTML-Datei nutzt für diese Quelle den Server. Die Server-Adresse ist im Feld
 „Server-Adresse“ einstellbar (Standard `http://localhost:8000`). Zugangsdaten werden nur pro
 Anfrage übertragen und **nicht gespeichert** (weder in der Datei noch im Server).
-
-**Gehostet (GitHub Pages):** Dort ist die Mobilithek-Quelle ausgeblendet, weil kein Server
-zur Verfügung steht – es bleibt bei Hugging Face, was die Seite identisch bedient.
 
 ### Datenmengen (gemessen, 1 Gbit/s-Anbindung)
 
@@ -97,12 +95,14 @@ vorab und bietet einen Abbrechen-Knopf; für lange Zeiträume ist die Server-Ver
 ## Neu bauen
 
 ```bash
-python3 webapp/standalone/build.py            # nutzt vorhandenes Bundle
-python3 webapp/standalone/build.py --rebuild-lib   # lädt hyparquet neu
+python3 webapp/standalone/build.py            # nutzt vorhandene Bundles
+python3 webapp/standalone/build.py --rebuild-lib   # lädt hyparquet + pdf-lib neu
 ```
 
-`build.py` bündelt `hyparquet` + `hyparquet-compressors` per esbuild (node/npm nötig),
-liest `../stations.json` und `browser-core.js` und schreibt `verspaetungen_browser.html`.
+`build.py` bündelt `hyparquet` + `hyparquet-compressors` und `pdf-lib` per esbuild
+(node/npm nötig), holt die DB-Formular-Vorlage über `../fgform.py`, liest
+`../stations.json`, `browser-core.js` und `../static/fahrgastrechte.js` und schreibt
+`verspaetungen_browser.html` (~1 MB, weil pdf-lib und die Vorlage inline stecken).
 
 ## Selbsttest
 
@@ -119,9 +119,12 @@ node webapp/standalone/selftest.mjs
 
 | Datei | Zweck |
 |---|---|
-| `verspaetungen_browser.html` | **fertige Einzeldatei** (Build-Erzeugnis, ≈400 kB) |
+| `verspaetungen_browser.html` | **fertige Einzeldatei** (Build-Erzeugnis, ≈1 MB) |
 | `browser-core.js` | Abfragelogik (Row-Group-Auswahl, Zeilen lesen, Paaren, Statistik) |
 | `template.html` | Oberfläche (wird mit den Inline-Blöcken befüllt) |
 | `build.py` | Build-Skript |
 | `hyparquet.bundle.js` | gebündelte Parquet-Bibliothek (Build-Erzeugnis, global `HY`) |
+| `../static/pdf-lib.bundle.js` | PDF-Bibliothek (Build-Erzeugnis, global `PDFLib`) |
+| `../static/fahrgastrechte.js` | Formular ausfüllen (gemeinsam mit der Server-Variante) |
+| `../fgform.py` | lädt die DB-Formular-Vorlage (~92 kB, nicht im Repo) beim Bauen |
 | `selftest.mjs` | Browser-Selbsttest (headless Chromium) |
