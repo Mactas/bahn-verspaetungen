@@ -3,86 +3,105 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Verspätete Fernzüge auf einer Bahnstrecke</title>
+<title>DB Verspätungsfinder</title>
 <style>
   :root{
-    --bg:#0f172a; --panel:#1e293b; --panel2:#273549; --text:#e2e8f0; --muted:#94a3b8;
-    --accent:#38bdf8; --accent2:#0ea5e9; --ok:#22c55e; --warn:#f59e0b; --bad:#ef4444;
-    --border:#334155;
+    --db-red:#f01414; --db-red-dark:#c81010; --db-red-light:#fdeeee;
+    --bg:#ffffff; --panel:#ffffff; --panel2:#f5f6f7;
+    --text:#1a1a1a; --muted:#5f6368; --border:#d7dbe0; --border-strong:#b0b5bb;
+    --ok:#1f8a3b; --warn:#8a5a00; --bad:#c8102e; --link:#00559a;
   }
   *{box-sizing:border-box}
-  body{margin:0;font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  body{margin:0;font:14px/1.55 "DB Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
        background:var(--bg);color:var(--text)}
-  header{padding:20px 24px 8px;border-bottom:1px solid var(--border);background:linear-gradient(180deg,#16233a,#0f172a)}
-  h1{margin:0 0 4px;font-size:20px;font-weight:650;letter-spacing:.2px}
+  header{background:#fff;border-bottom:3px solid var(--db-red);padding:16px 24px 14px}
+  .brand{display:flex;align-items:center;gap:14px}
+  .db-logo{display:inline-flex;align-items:center;justify-content:center;width:46px;height:46px;
+    border-radius:4px;background:var(--db-red);color:#fff;font-weight:800;font-size:20px;
+    letter-spacing:.5px;flex:0 0 auto}
+  h1{margin:0 0 2px;font-size:21px;font-weight:700;letter-spacing:-.2px;color:#1a1a1a}
   header p{margin:0;color:var(--muted);font-size:12.5px}
-  main{padding:18px 24px 60px;max-width:1500px;margin:0 auto}
-  .card{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:16px 18px;margin-bottom:16px}
+  main{padding:20px 24px 60px;max-width:1500px;margin:0 auto}
+  .card{background:var(--panel);border:1px solid var(--border);border-radius:4px;padding:18px 20px;margin-bottom:16px}
   .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
-  label{display:block;font-size:12px;color:var(--muted);margin-bottom:5px;text-transform:uppercase;letter-spacing:.5px}
+  label{display:block;font-size:12px;color:var(--muted);margin-bottom:5px;font-weight:600;letter-spacing:.2px}
   input[type=text],input[type=date],input[type=number],select{
-    width:100%;padding:9px 10px;border-radius:8px;border:1px solid var(--border);
-    background:#0b1220;color:var(--text);font-size:14px;outline:none}
-  input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 2px rgba(56,189,248,.18)}
+    width:100%;padding:9px 10px;border-radius:4px;border:1px solid var(--border-strong);
+    background:#fff;color:var(--text);font-size:14px;outline:none}
+  input:focus,select:focus{border-color:var(--db-red);box-shadow:0 0 0 2px rgba(240,20,20,.18)}
   .suggest{position:relative}
-  .suggest-list{position:absolute;z-index:30;top:100%;left:0;right:0;background:#0b1220;border:1px solid var(--border);
-    border-radius:8px;margin-top:4px;max-height:260px;overflow:auto;box-shadow:0 12px 30px rgba(0,0,0,.45)}
+  .suggest-list{position:absolute;z-index:30;top:100%;left:0;right:0;background:#fff;border:1px solid var(--border-strong);
+    border-radius:4px;margin-top:4px;max-height:260px;overflow:auto;box-shadow:0 8px 20px rgba(0,0,0,.16)}
   .suggest-item{padding:8px 10px;cursor:pointer;display:flex;justify-content:space-between;gap:10px;font-size:13.5px}
-  .suggest-item:hover,.suggest-item.active{background:#16233a}
+  .suggest-item:hover,.suggest-item.active{background:var(--db-red-light)}
   .suggest-item small{color:var(--muted);font-size:11px;white-space:nowrap}
   .chips{display:flex;flex-wrap:wrap;gap:6px}
-  .chip{display:inline-flex;align-items:center;gap:6px;padding:4px 9px;border-radius:999px;font-size:12px;
-    background:#0b1220;border:1px solid var(--border);color:var(--muted)}
-  .chip.on{background:rgba(56,189,248,.14);border-color:rgba(56,189,248,.5);color:#bfe9ff}
+  .chip{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;font-size:12.5px;
+    background:#fff;border:1px solid var(--border-strong);color:var(--text)}
+  .chip:hover{border-color:var(--db-red)}
+  .chip.on{background:var(--db-red);border-color:var(--db-red);color:#fff}
   .row{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end}
   .actions{margin-top:14px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-  button{background:var(--accent2);color:#04121f;border:none;border-radius:8px;padding:10px 18px;font-weight:650;
-    font-size:14px;cursor:pointer}
-  button.secondary{background:#334155;color:var(--text);font-weight:500;padding:7px 12px;font-size:12.5px}
-  button:disabled{opacity:.55;cursor:not-allowed}
+  button{background:var(--db-red);color:#fff;border:1px solid var(--db-red);border-radius:4px;padding:10px 20px;
+    font-weight:700;font-size:14px;cursor:pointer}
+  button:hover{background:var(--db-red-dark);border-color:var(--db-red-dark)}
+  button.secondary{background:#fff;color:var(--db-red);border:1px solid var(--db-red);font-weight:600;
+    padding:7px 12px;font-size:12.5px}
+  button.secondary:hover{background:var(--db-red);color:#fff}
+  button:disabled{opacity:.5;cursor:not-allowed}
   .progress-wrap{flex:1;min-width:200px;display:none}
-  .progress{height:8px;border-radius:99px;background:#0b1220;overflow:hidden;border:1px solid var(--border)}
-  .progress > div{height:100%;width:0;background:linear-gradient(90deg,#0ea5e9,#38bdf8);transition:width .25s}
+  .progress{height:8px;border-radius:99px;background:#ecedef;overflow:hidden;border:1px solid var(--border)}
+  .progress > div{height:100%;width:0;background:var(--db-red);transition:width .25s}
   .progress-note{font-size:12px;color:var(--muted);margin-top:4px}
   .hint{font-size:12px;color:var(--muted)}
-  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px}
-  .stat{background:var(--panel2);border:1px solid var(--border);border-radius:10px;padding:10px 12px}
-  .stat b{display:block;font-size:19px;font-weight:650}
-  .stat span{font-size:11.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+  .stat{background:var(--panel2);border:1px solid var(--border);border-radius:4px;padding:10px 12px}
+  .stat b{display:block;font-size:19px;font-weight:700}
+  .stat span{font-size:11.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px}
   table{width:100%;border-collapse:collapse;font-size:13px}
-  th{position:sticky;top:0;background:#16233a;text-align:left;padding:8px 8px;color:#cbd5e1;font-weight:600;
-     border-bottom:1px solid var(--border);cursor:pointer;white-space:nowrap;z-index:2}
-  th:hover{color:#fff}
-  td{padding:7px 8px;border-bottom:1px solid rgba(51,65,85,.55);white-space:nowrap}
-  tr:hover td{background:rgba(56,189,248,.05)}
-  .table-wrap{max-height:64vh;overflow:auto;border:1px solid var(--border);border-radius:10px}
+  th{position:sticky;top:0;background:var(--panel2);text-align:left;padding:9px 8px;color:#3c4043;font-weight:700;
+     border-bottom:2px solid var(--border);cursor:pointer;white-space:nowrap;z-index:2}
+  th:hover{color:var(--db-red)}
+  td{padding:7px 8px;border-bottom:1px solid var(--border);white-space:nowrap}
+  tr:hover td{background:var(--db-red-light)}
+  .table-wrap{max-height:64vh;overflow:auto;border:1px solid var(--border);border-radius:4px}
   .delay{font-weight:700}
-  .d0{color:#94a3b8}.d1{color:#fbbf24}.d2{color:#f97316}.d3{color:#ef4444}
+  .d0{color:var(--muted)}.d1{color:#b8860b}.d2{color:#c2570c}.d3{color:var(--db-red)}
   .badge{display:inline-block;padding:1px 7px;border-radius:999px;font-size:11px;border:1px solid var(--border);
-    background:#0b1220;color:#cbd5e1}
-  .badge.type{background:rgba(56,189,248,.12);border-color:rgba(56,189,248,.4);color:#bfe9ff}
-  .badge.cancel{background:rgba(239,68,68,.15);border-color:rgba(239,68,68,.5);color:#fecaca}
-  .badge.rep{background:rgba(245,158,11,.15);border-color:rgba(245,158,11,.5);color:#fde68a}
-  .warnbox{border:1px solid rgba(245,158,11,.45);background:rgba(245,158,11,.1);color:#fde68a;padding:10px 12px;
-    border-radius:9px;margin-bottom:12px;font-size:13px}
-  .err{border-color:rgba(239,68,68,.5);background:rgba(239,68,68,.12);color:#fecaca}
+    background:var(--panel2);color:#3c4043}
+  .badge.type{background:var(--db-red-light);border-color:#f3b9b9;color:var(--db-red-dark)}
+  .badge.cancel{background:#fdecec;border-color:#f0b4b4;color:var(--bad)}
+  .badge.rep{background:#fff6e0;border-color:#eccf7a;color:#7a5300}
+  .warnbox{border:1px solid #e8c56b;background:#fffaea;color:#7a5300;padding:10px 12px;
+    border-radius:4px;margin-bottom:12px;font-size:13px}
+  .err{border-color:#e9a8a8;background:#fdecec;color:var(--bad)}
+  .info{border-color:#a9cbe8;background:#eef6fd;color:#00518f}
   .empty{color:var(--muted);padding:22px;text-align:center}
   .toolbar{display:flex;gap:10px;align-items:center;justify-content:space-between;margin-bottom:10px;flex-wrap:wrap}
   footer{padding:0 24px 30px;color:var(--muted);font-size:11.5px;max-width:1500px;margin:0 auto}
-  a{color:var(--accent)}
-  details summary{cursor:pointer;color:var(--muted);font-size:12.5px}
+  a{color:var(--link)}
+  code{background:var(--panel2);padding:1px 5px;border-radius:3px;font-size:12px;color:#3c4043}
+  details summary{cursor:pointer;color:var(--text);font-size:13px}
   details[open] summary{margin-bottom:8px}
-  .fg-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:10px;margin-top:8px}
-  .fg-sec{font-size:11.5px;color:var(--accent);text-transform:uppercase;letter-spacing:.6px;margin:16px 0 2px}
-  .fg-chk{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--text);text-transform:none;letter-spacing:0;margin-right:14px}
-  button.tiny{padding:3px 8px;font-size:11.5px;font-weight:500}
-  .fg-tag{font-size:11px;color:#86efac}
+  .fg-sec{font-size:11.5px;color:var(--db-red);text-transform:uppercase;letter-spacing:.6px;
+    margin:16px 0 2px;font-weight:700}
+  .fg-chk{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--text);letter-spacing:0;margin-right:14px}
+  button.tiny{padding:3px 9px;font-size:11.5px;font-weight:600}
+  .fg-tag{font-size:11px;color:var(--ok)}
+  .kbd{font-size:11px;color:var(--muted)}
+
 </style>
 </head>
 <body>
+<!-- Für Thorben. Mögen 75 % deiner Züge pünktlich sein. -->
 <header>
-  <h1>Verspätete Fernzüge auf einer Bahnstrecke</h1>
-  <p>Start- und Zielbahnhof wählen, Zeitraum festlegen – alle ICE/IC-Fahrten, die auf der Strecke Verspätung hatten.</p>
+  <div class="brand">
+    <span class="db-logo" aria-hidden="true">DB</span>
+    <div>
+      <h1>DB Verspätungsfinder</h1>
+      <p>Start- und Zielbahnhof wählen, Zeitraum festlegen – alle ICE/IC-Fahrten, die auf der Strecke Verspätung hatten.</p>
+    </div>
+  </div>
 </header>
 
 <main>
@@ -433,26 +452,26 @@ async function checkMobilithek(){
   const user = document.getElementById("mobUser").value.trim();
   const pass = document.getElementById("mobPass").value;
   const note = document.getElementById("mobNote");
-  if(!user || !pass){ note.textContent = "Bitte E-Mail und Passwort eingeben."; note.style.color = "#fca5a5"; return; }
+  if(!user || !pass){ note.textContent = "Bitte E-Mail und Passwort eingeben."; note.style.color = "#c8102e"; return; }
   note.textContent = "Prüfe Zugangsdaten …"; note.style.color = "";
   try{
     const r = await fetch("/api/mobilithek/status", {method:"POST", headers:{"Content-Type":"application/json"},
       body: JSON.stringify({user, password: pass})});
     const d = await r.json();
-    if(!r.ok){ note.textContent = "Fehler: " + (d.detail || r.statusText); note.style.color = "#fca5a5"; return; }
+    if(!r.ok){ note.textContent = "Fehler: " + (d.detail || r.statusText); note.style.color = "#c8102e"; return; }
     if(d.accessible){
       note.innerHTML = `Login OK – Zugriff <b>freigegeben</b>. Archive: ` +
         d.files.map(f => `${f.name} (${(f.size/1e9).toFixed(1)} GB)`).join(", ") +
         (d.cached_months && d.cached_months.length ? ` · bereits geladen: ${d.cached_months.join(", ")}` : "");
-      note.style.color = "#86efac";
+      note.style.color = "#1f8a3b";
     } else {
       note.innerHTML = `Login OK, aber der Datenzugriff ist <b>nicht freigegeben</b> (HTTP 403 beim Download). ` +
         `Das Angebot ist NON_PUBLIC: Als Bestellmanager einer Organisation auf der Mobilithek-Angebotsseite ` +
         `„Abonnieren“ beantragen und die Freigabe durch Bahn-Vorhersage abwarten.`;
-      note.style.color = "#fde68a";
+      note.style.color = "#8a5a00";
     }
   }catch(err){
-    note.textContent = "Fehler: " + err.message; note.style.color = "#fca5a5";
+    note.textContent = "Fehler: " + err.message; note.style.color = "#c8102e";
   }
 }
 
@@ -752,7 +771,7 @@ function fgSetStatus(text, cls){
   const el = document.getElementById("fgStatus");
   if(!el) return;
   el.textContent = text || "";
-  el.style.color = cls === "err" ? "#fca5a5" : "#86efac";
+  el.style.color = cls === "err" ? "#c8102e" : "#1f8a3b";
 }
 
 function fgInitUI(){
@@ -888,6 +907,8 @@ async function fgTemplateBytes(){
 }
 
 fgInitUI();
+// Für Thorben. Mögen 75 % deiner Züge pünktlich sein.
+try { console.log('Für Thorben. Mögen 75 % deiner Züge pünktlich sein.'); } catch (e) {}
 </script>
 </body>
 </html>
