@@ -1,11 +1,5 @@
 name: Artefakte bauen
 
-# Baut die generierten Dateien, die nicht im Repository liegen:
-#   * webapp/stations.json                 (Bahnhofsindex, ~330 kB)
-#   * webapp/standalone/hyparquet.bundle.js (Parquet-Reader, ~186 kB)
-#   * webapp/standalone/verspaetungen_browser.html (fertige Einzeldatei, ~400 kB)
-# Ergebnis steht als Workflow-Artefakt "standalone-html" zum Download bereit.
-
 on:
   workflow_dispatch:
   push:
