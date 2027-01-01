@@ -29,11 +29,17 @@ und das Referenzskript `fahrgastrechte_form.py`.
 
 ## Wie es technisch funktioniert
 
-- **PDF-Bibliothek:** [pdf-lib](https://pdf-lib.js.org/) (MIT), im Browser gebündelt als
-  `window.PDFLib`. Kein Server nötig – das funktioniert auch per `file://` und auf GitHub Pages.
-- **Formular-Vorlage:** `webapp/static/fahrgastrechte_formular_vorlage.pdf`
-  (Original, Formular 2025 / ME 08/25). In der Standalone-Datei als base64 eingebettet,
-  in der Server-Variante als statische Datei geladen.
+- **PDF-Bibliothek:** [pdf-lib](https://pdf-lib.js.org/) (MIT). In der Standalone-Datei
+  eingebettet (`window.PDFLib`), in der Server-Variante aus `webapp/static/pdf-lib.bundle.js`
+  (Build-Erzeugnis, `build.py --rebuild-lib`) – fehlt die Datei, wird sie vom CDN
+  (jsDelivr) nachgeladen. Kein Server nötig – funktioniert auch per `file://` und auf
+  GitHub Pages.
+- **Formular-Vorlage:** das Originalformular 2025 (ME 08/25) liegt **nicht** im Repository
+  (~92 kB, fremdes Dokument). `webapp/fgform.py` lädt es bei Bedarf von der offiziellen
+  URL der DB (`cms.static-bahn.de/…/Fahrgastrechte-Formular_deutsch-feb25-2.pdf`) und
+  prüft die SHA-1 der getesteten Fassung. Die Server-Variante liefert es über
+  `GET /api/fahrgastrechte/vorlage`, die Standalone-Datei bettet es beim Bauen
+  als base64 ein.
 - **Gemeinsames Modul:** `webapp/static/fahrgastrechte.js` (`window.FGForm`) wird von **beiden**
   Varianten genutzt: `buildData()` baut die Formulardaten aus Fahrt + Person, `fill()` füllt
   das PDF, `entitlement()` rechnet den Anspruch, `savePersonal()`/`loadPersonal()` kümmern

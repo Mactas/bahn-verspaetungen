@@ -3,7 +3,10 @@ name: Artefakte bauen
 # Baut die generierten Dateien, die nicht im Repository liegen:
 #   * webapp/stations.json                  (Bahnhofsindex, ~330 kB)
 #   * webapp/standalone/hyparquet.bundle.js (Parquet-Reader, ~186 kB)
-#   * webapp/standalone/verspaetungen_browser.html (fertige Einzeldatei, ~400 kB)
+#   * webapp/static/pdf-lib.bundle.js       (PDF-Füllen, ~440 kB)
+#   * webapp/standalone/verspaetungen_browser.html (fertige Einzeldatei, ~1 MB)
+#   * webapp/static/fahrgastrechte_formular_vorlage.pdf (DB-Formular, ~92 kB,
+#     wird von der offiziellen DB-URL geladen – webapp/fgform.py)
 #
 # Ergebnis:
 #   1. Workflow-Artefakt "standalone-html" zum Download
@@ -55,6 +58,8 @@ jobs:
       - name: Größe prüfen
         run: |
           ls -la webapp/stations.json webapp/standalone/hyparquet.bundle.js \
+                 webapp/static/pdf-lib.bundle.js \
+                 webapp/static/fahrgastrechte_formular_vorlage.pdf \
                  webapp/standalone/verspaetungen_browser.html
 
       - uses: actions/upload-artifact@v4
