@@ -378,3 +378,631 @@
 <script>/*__CORE__*/</script>
 <script>/*__FGCORE__*/</script>
 <script>
+(function(){
+  'use strict';
+  const STATIONS = window.__STATIONS__ || [];   // [[name, [eva,...]], ...]
+  const TYPES = window.DBCore.ALLOWED_TYPES;
+  const state = { types: new Set(["ICE","IC"]), result: null, sort: { key: "depPlanned", dir: 1 }, busy: false };
+
+  // ---------- Initialisierung ----------
+  (async function init(){
+    const months = await window.DBCore.availableMonths();
+    const last = months[months.length-1];
+    const hint = document.getElementById("metaHint");
+    state.hfMetaHint = months.length
+      ? `Daten verfügbar: <b>${months[0]}</b> bis <b>${last}</b> (${months.length} Monatsdateien, Quelle Hugging Face).`
+      : `Monatsliste konnte nicht geladen werden (offline?) – Abfrage versucht die gewählten Monate trotzdem direkt.`;
+    hint.innerHTML = state.hfMetaHint;
+
+    const typBox = document.getElementById("types");
+    TYPES.forEach(t=>{
+      const el = document.createElement("span");
+      el.className = "chip" + (state.types.has(t) ? " on":"");
+      el.textContent = t;
+      el.onclick = ()=>{ if(state.types.has(t)) state.types.delete(t); else state.types.add(t);
+        el.classList.toggle("on"); };
+      typBox.appendChild(el);
+    });
+
+    const s = document.getElementById("start"), e = document.getElementById("end");
+    if(months.length){
+      const y = +last.slice(0,4), m = +last.slice(5,7);
+      s.value = `${last}-01`;
+      e.value = `${last}-${String(new Date(y, m, 0).getDate()).padStart(2,"0")}`;
+      // Standard: erste 7 Tage des letzten Monats (schnell)
+      e.value = `${last}-07`;
+    } else { s.value = "2026-11-01"; e.value = "2026-11-07"; }
+
+    setupSuggest("from","fromList");
+    setupSuggest("to","toList");
+    document.getElementById("run").onclick = runQuery;
+    document.getElementById("csv").onclick = exportCsv;
+    document.getElementById("abort").onclick = ()=>{ state.abort = true; };
+    document.getElementById("source").onchange = onSourceChange;
+    document.getElementById("mobCheck").onclick = checkMobilithek;
+    setupHostedMode();
+    onSourceChange();
+  })();
+
+  // ---------- Gehosteter Betrieb (GitHub Pages, https) ----------
+  // Dort gibt es keinen lokalen Server: die Mobilithek-Quelle (kein CORS) fällt weg.
+  function isHosted(){
+    if(location.protocol !== "http:" && location.protocol !== "https:") return false;   // file://
+    const h = location.hostname;
+    return !(h === "localhost" || h === "127.0.0.1" || h === "::1");                     // lokaler Server
+  }
+
+  function setupHostedMode(){
+    if(!isHosted()) return;
+    const sel = document.getElementById("source");
+    const mob = [...sel.options].find(o => o.value === "mobilithek");
+    if(mob) mob.remove();
+    sel.disabled = false;
+    document.getElementById("mobBox").style.display = "none";
+    const srv = document.getElementById("serverUrl");
+    if(srv && srv.closest("div")) srv.closest("div").style.display = "none";
+    const box = document.getElementById("hostedNote");
+    if(box){
+      box.style.display = "";
+      box.innerHTML = "Diese Seite läuft ohne Server. Es wird die Quelle <b>Hugging Face</b> gelesen " +
+        "(direkt im Browser per Range-Requests). Die Mobilithek-Quelle braucht den Server " +
+        "(kein CORS) und steht deshalb hier nicht zur Verfügung – lokal gestartet " +
+        "(<code>uvicorn app:app</code>) ist sie verfügbar.";
+    }
+  }
+
+  // ---------- Datenquelle ----------
+  function onSourceChange(){
+    const src = document.getElementById("source").value;
+    document.getElementById("mobBox").style.display = src === "mobilithek" ? "" : "none";
+    const hint = document.getElementById("metaHint");
+    if(src === "mobilithek"){
+      hint.innerHTML = "Mobilithek liefert Jahres-Archive <b>2021–2025</b> (ODbL, ~56 GB gesamt). " +
+        "Die Quelle läuft über den Server (kein CORS bei Mobilithek) – beim ersten Zugriff auf einen Monat " +
+        "wird das Jahresarchiv geladen und der Monat normalisiert (einige Minuten, freigegebenes Abonnement nötig).";
+    } else {
+      hint.innerHTML = state.hfMetaHint || "Lade Datenquellen-Info …";
+    }
+  }
+
+  function serverBase(){
+    return (document.getElementById("serverUrl").value || "http://localhost:8000").replace(/\/+$/, "");
+  }
+
+  async function checkMobilithek(){
+    const user = document.getElementById("mobUser").value.trim();
+    const pass = document.getElementById("mobPass").value;
+    const note = document.getElementById("mobNote");
+    if(!user || !pass){ note.textContent = "Bitte E-Mail und Passwort eingeben."; note.style.color = "#fca5a5"; return; }
+    note.textContent = "Prüfe Zugangsdaten …"; note.style.color = "";
+    try{
+      const r = await fetch(serverBase() + "/api/mobilithek/status", {method:"POST",
+        headers:{"Content-Type":"application/json"}, body: JSON.stringify({user, password: pass})});
+      const d = await r.json().catch(()=>({detail:r.statusText}));
+      if(!r.ok){ note.textContent = "Fehler: " + (d.detail || r.statusText); note.style.color = "#fca5a5"; return; }
+      if(d.accessible){
+        note.innerHTML = `Login OK – Zugriff <b>freigegeben</b>. Archive: ` +
+          d.files.map(f => `${f.name} (${(f.size/1e9).toFixed(1)} GB)`).join(", ") +
+          (d.cached_months && d.cached_months.length ? ` · bereits auf dem Server: ${d.cached_months.join(", ")}` : "");
+        note.style.color = "#86efac";
+      } else {
+        note.innerHTML = `Login OK, aber der Datenzugriff ist <b>nicht freigegeben</b> (HTTP 403 beim Download). ` +
+          `Das Angebot ist NON_PUBLIC: Als Bestellmanager einer Organisation auf der Mobilithek-Angebotsseite ` +
+          `„Abonnieren“ beantragen und die Freigabe durch Bahn-Vorhersage abwarten.`;
+        note.style.color = "#fde68a";
+      }
+    }catch(err){
+      note.textContent = "Fehler: " + err.message + " – läuft der Server (" + serverBase() + ")?";
+      note.style.color = "#fca5a5";
+    }
+  }
+
+  // ---------- Bahnhofssuche ----------
+  function norm(s){
+    s = s.trim().toLowerCase()
+      .replace(/ä/g,"a").replace(/ö/g,"o").replace(/ü/g,"u").replace(/ß/g,"ss")
+      .replace(/ae/g,"a").replace(/oe/g,"o").replace(/ue/g,"u");
+    return s.normalize("NFKD").replace(/[\u0300-\u036f]/g,"");
+  }
+  function findStations(q, limit){
+    q = norm(q || "");
+    if(!q) return STATIONS.slice(0, limit).map(s=>({n:s[0], e:s[1]}));
+    const starts=[], contains=[];
+    for(const s of STATIONS){
+      const n = norm(s[0]);
+      const flat = norm(s[0].replace(/\(.*?\)/g," ")).replace(/\s+/g," ").trim();
+      if(n.startsWith(q) || flat.startsWith(q)) starts.push({n:s[0], e:s[1]});
+      else if(n.includes(q) || flat.includes(q)) contains.push({n:s[0], e:s[1]});
+      if(starts.length>=limit && contains.length>=limit) break;
+    }
+    return starts.concat(contains).slice(0, limit);
+  }
+  function setupSuggest(inputId, listId){
+    const inp = document.getElementById(inputId), list = document.getElementById(listId);
+    let items = [], active = -1;
+    function render(){
+      list.innerHTML = "";
+      if(!items.length){ list.style.display="none"; return; }
+      items.forEach((st,i)=>{
+        const d = document.createElement("div");
+        d.className = "suggest-item" + (i===active ? " active":"");
+        const name = document.createElement("span"); name.textContent = st.n;
+        const meta = document.createElement("small"); meta.textContent = st.e.join(", ");
+        d.appendChild(name); d.appendChild(meta);
+        d.onmousedown = ev=>{ ev.preventDefault(); inp.value = st.n; list.style.display="none"; };
+        list.appendChild(d);
+      });
+      list.style.display = "block";
+    }
+    function load(){ items = findStations(inp.value, 25); active = -1; render(); }
+    inp.addEventListener("input", load);
+    inp.addEventListener("focus", load);
+    inp.addEventListener("blur", ()=>setTimeout(()=>list.style.display="none",120));
+    inp.addEventListener("keydown", ev=>{
+      if(list.style.display==="none") return;
+      if(ev.key==="ArrowDown"){ active=(active+1)%items.length; render(); ev.preventDefault(); }
+      else if(ev.key==="ArrowUp"){ active=(active-1+items.length)%items.length; render(); ev.preventDefault(); }
+      else if(ev.key==="Enter" && active>=0){ inp.value = items[active].n; list.style.display="none"; ev.preventDefault(); }
+    });
+  }
+  function stationByName(name){
+    for(const s of STATIONS) if(s[0] === name) return {n:s[0], e:s[1]};
+    return null;
+  }
+
+  // ---------- Abfrage ----------
+  async function runQuery(){
+    if(state.busy) return;
+    const fromName = document.getElementById("from").value.trim();
+    const toName = document.getElementById("to").value.trim();
+    const start = document.getElementById("start").value;
+    const end = document.getElementById("end").value;
+    clearMessages();
+    if(!fromName || !toName){ showMessage("Bitte Start- und Zielbahnhof eingeben.","err"); return; }
+    if(!start || !end){ showMessage("Bitte Datumsbereich angeben.","err"); return; }
+    if(end < start){ showMessage("Enddatum liegt vor dem Startdatum.","err"); return; }
+    if(fromName === toName){ showMessage("Start- und Zielbahnhof sind identisch.","err"); return; }
+    const types = [...state.types];
+    if(!types.length){ showMessage("Bitte mindestens eine Zugart wählen.","err"); return; }
+    const fromSt = stationByName(fromName), toSt = stationByName(toName);
+    if(!fromSt){ showMessage(`Startbahnhof „${fromName}" ist unbekannt – bitte aus der Vorschlagsliste wählen.`,"err"); return; }
+    if(!toSt){ showMessage(`Zielbahnhof „${toName}" ist unbekannt – bitte aus der Vorschlagsliste wählen.`,"err"); return; }
+
+    const btn = document.getElementById("run");
+    btn.disabled = true; state.busy = true; state.abort = false; state.result = null;
+    const abortBtn = document.getElementById("abort"); abortBtn.style.display = "";
+    const wrap = document.getElementById("progWrap"); wrap.style.display = "block";
+    document.getElementById("progBar").style.width = "2%";
+    document.getElementById("progNote").textContent = "Start …";
+    document.getElementById("summary").style.display = "none";
+    document.getElementById("results").style.display = "none";
+
+    const days = Math.round((window.DBCore.parseDay(end) - window.DBCore.parseDay(start)) / 86400000) + 1;
+    const source = document.getElementById("source").value;
+    if(source === "mobilithek"){
+      const u = document.getElementById("mobUser").value.trim(), pw = document.getElementById("mobPass").value;
+      if(!u || !pw){ showMessage("Für die Mobilithek-Quelle bitte E-Mail und Passwort eingeben.","err");
+        btn.disabled=false; state.busy=false; abortBtn.style.display="none"; wrap.style.display="none"; return; }
+      showMessage("Mobilithek-Quelle: Die Abfrage läuft über den Server (" + serverBase() + "). Große Jahresarchive " +
+        "werden beim ersten Zugriff geladen – das kann einige Minuten dauern.","info");
+      try{
+        const r = await fetch(serverBase() + "/api/query", {method:"POST", headers:{"Content-Type":"application/json"},
+          body: JSON.stringify({from_station: fromSt.n, to_station: toSt.n, start_date: start, end_date: end,
+            train_types: types, min_delay: parseInt(document.getElementById("mindelay").value || "1", 10),
+            include_cancelled: document.getElementById("cancel").checked,
+            measure: document.getElementById("measure").value,
+            source: "mobilithek", mobilithek_user: u, mobilithek_password: pw})});
+        const t = await r.json().catch(()=>({detail:r.statusText}));
+        if(!r.ok) throw new Error(t.detail || r.statusText);
+        const jobId = t.job_id;
+        let job;
+        for(;;){
+          await new Promise(res=>setTimeout(res, 700));
+          job = await (await fetch(serverBase() + "/api/job/" + jobId)).json();
+          document.getElementById("progBar").style.width = Math.max(2, Math.round((job.progress||0)*100)) + "%";
+          document.getElementById("progNote").textContent = job.message || "…";
+          if(job.status !== "running") break;
+          if(state.abort) break;
+        }
+        if(job.status === "error") throw new Error(job.error || "Fehler bei der Abfrage");
+        if(job.status !== "done") throw Object.assign(new Error("Abgebrochen"), {code:"CANCELLED"});
+        const rr = await fetch(serverBase() + "/api/job/" + jobId + "/result");
+        const raw = await rr.json().catch(()=>({detail:rr.statusText}));
+        if(!rr.ok) throw new Error(raw.detail || rr.statusText);
+        // Server-Ergebnis auf das Format der Browser-Abfrage bringen
+        const res = {
+          trains: (raw.trains||[]).map(t => ({
+            key: t.ride_key, type: t.train_type, number: t.train_number,
+            finalDestination: t.final_destination_station,
+            depPlanned: window.DBCore.parseDay((t.dep_planned||"").slice(0,10)) + ((t.dep_planned||"").slice(11,16)? (parseInt((t.dep_planned||"").slice(11,13),10)*60 + parseInt((t.dep_planned||"").slice(14,16),10))*60000 : 0),
+            depActual: t.dep_actual ? window.DBCore.parseDay(t.dep_actual.slice(0,10)) + (parseInt(t.dep_actual.slice(11,13),10)*60 + parseInt(t.dep_actual.slice(14,16),10))*60000 : null,
+            arrPlanned: t.arr_planned ? window.DBCore.parseDay(t.arr_planned.slice(0,10)) + (parseInt(t.arr_planned.slice(11,13),10)*60 + parseInt(t.arr_planned.slice(14,16),10))*60000 : null,
+            arrActual: t.arr_actual ? window.DBCore.parseDay(t.arr_actual.slice(0,10)) + (parseInt(t.arr_actual.slice(11,13),10)*60 + parseInt(t.arr_actual.slice(14,16),10))*60000 : null,
+            depDelay: t.dep_delay, arrDelay: t.arr_delay, delayMeasure: t.delay_measure,
+            depCanceled: t.dep_canceled, arrCanceled: t.arr_canceled, cancelled: !!t.cancelled,
+            depAdditional: t.dep_additional, arrAdditional: t.arr_additional,
+            isReplacement: t.is_replacement, replacedType: t.replaced_train_type, replacedNumber: t.replaced_train_number,
+            depDate: (t.dep_planned||"").slice(0,10),
+          })),
+          stats: { matched: raw.stats.matched, operating: raw.stats.operating, listed: raw.stats.listed,
+                   canceled: raw.stats.canceled, mean: raw.stats.mean, median: raw.stats.median,
+                   p90: raw.stats.p90, max: raw.stats.max, pctOnTime: raw.stats.pct_on_time_le6,
+                   byType: raw.stats.by_type },
+          warnings: raw.warnings || [],
+          range: raw.range, usedMonths: raw.used_months, bytes: 0,
+          params: { from: fromSt.n, to: toSt.n, types, minDelay: raw.params.min_delay,
+                    includeCancelled: raw.params.include_cancelled, measure: raw.params.measure, source: "mobilithek" },
+        };
+        state.result = res; render();
+      }catch(err){
+        if(err && err.code === "CANCELLED") showMessage("Abfrage abgebrochen.","info");
+        else showMessage("Fehler: " + (err && err.message ? err.message : String(err)),"err");
+      }finally{
+        btn.disabled=false; state.busy=false; abortBtn.style.display="none"; wrap.style.display="none";
+      }
+      return;
+    }
+    if(days > 10) showMessage(`Hinweis: ${days} Tage – im Browser werden dafür relativ viele Parquet-Blöcke geladen (ca. ${Math.min(300, Math.round(days*4))} MB). Das kann 1–2 Minuten dauern.`,"info");
+
+    try{
+      const res = await window.DBCore.query({
+        fromEvas: fromSt.e, toEvas: toSt.e, types, start, end,
+        minDelay: parseInt(document.getElementById("mindelay").value || "1", 10),
+        includeCancelled: document.getElementById("cancel").checked,
+        measure: document.getElementById("measure").value,
+        maxBytes: 400e6,
+        shouldCancel: ()=>state.abort === true,
+        onPlan: (info)=>{
+          document.getElementById("progNote").textContent =
+            `Lade ${info.groups} Parquet-Blöcke (${(info.bytes/1e6).toFixed(0)} MB) …`;
+        },
+        onProgress: (f, text)=>{
+          document.getElementById("progBar").style.width = Math.max(2, Math.round(f*100)) + "%";
+          document.getElementById("progNote").textContent = text || "…";
+        },
+      });
+      res.params = { from: fromSt.n, to: toSt.n, types, minDelay: res.params.minDelay,
+                     includeCancelled: res.params.includeCancelled, measure: res.params.measure, source: "huggingface" };
+      state.result = res;
+      render();
+    }catch(err){
+      if(err && err.code === "CANCELLED"){
+        showMessage("Abfrage abgebrochen.","info");
+      } else if(err && err.code === "TOO_MUCH_DATA"){
+        showMessage(err.message + " Alternative: Server-Modus (webapp/start.sh bzw. uvicorn app:app).","err");
+      } else {
+        showMessage("Fehler: " + (err && err.message ? err.message : String(err)),"err");
+      }
+    }finally{
+      btn.disabled = false; state.busy = false; abortBtn.style.display = "none"; wrap.style.display = "none";
+    }
+  }
+
+  function clearMessages(){ document.getElementById("messages").innerHTML = ""; }
+  function showMessage(text, cls){
+    const d = document.createElement("div");
+    d.className = "warnbox " + (cls||"");
+    d.textContent = text;
+    document.getElementById("messages").appendChild(d);
+  }
+
+  // ---------- Darstellung ----------
+  const C = window.DBCore;
+  function fmtDate(ms){ return ms==null ? "–" : C.isoDate(ms); }
+  function fmtTime(ms){ if(ms==null) return "–"; const d=new Date(ms), p=x=>String(x).padStart(2,"0");
+    return `${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`; }
+  function fmtDT(ms){ return ms==null ? "–" : fmtDate(ms)+" "+fmtTime(ms); }
+  function delayClass(d){ if(d==null||d<=0) return "d0"; if(d<=5) return "d1"; if(d<=15) return "d2"; return "d3"; }
+  function fmtMin(v){ return v==null ? "–" : (Math.round(v*10)/10).toString(); }
+
+  function render(){
+    const res = state.result; if(!res) return;
+    clearMessages();
+    (res.warnings||[]).forEach(w=>showMessage(w,""));
+
+    const st = res.stats;
+    document.getElementById("summary").style.display = "block";
+    const mLabel = res.params.measure==="max" ? "max. Ankunft/Abfahrt"
+      : res.params.measure==="arrival" ? "Ankunft am Ziel" : "Abfahrt am Start";
+    const srcLabel = res.params.source === "mobilithek" ? "Mobilithek (Bahn-Vorhersage)" : "Hugging Face";
+    document.getElementById("summaryTitle").textContent =
+      `${res.params.from} → ${res.params.to} · ${res.range.start} bis ${res.range.end}` +
+      ` · ${res.params.types.join("/")} · Verspätung ≥ ${res.params.minDelay} min (${mLabel})` +
+      ` · Quelle: ${srcLabel}`;
+
+    const cards = [
+      ["Fahrten auf der Strecke", st.matched],
+      ["davon verspätet gelistet", st.listed],
+      ["ausgefallen", st.canceled],
+      ["Mittlere Verspätung (alle)", fmtMin(st.mean) + (st.mean!=null?" min":"")],
+      ["Median (alle)", fmtMin(st.median) + (st.median!=null?" min":"")],
+      ["P90 (alle)", fmtMin(st.p90) + (st.p90!=null?" min":"")],
+      ["Maximum", fmtMin(st.max) + (st.max!=null?" min":"")],
+      ["≤ 6 min (pünktlich)", st.pctOnTime!=null ? st.pctOnTime.toFixed(1)+" %" : "–"],
+    ];
+    document.getElementById("stats").innerHTML = cards.map(([k,v])=>
+      `<div class="stat"><b>${v}</b><span>${k}</span></div>`).join("");
+
+    const rows = (res.trains||[]).slice().sort((a,b)=>{
+      const k = state.sort.key, d = state.sort.dir;
+      let av = a[k], bv = b[k];
+      if(av==null) av = d>0 ? Infinity : -Infinity;
+      if(bv==null) bv = d>0 ? Infinity : -Infinity;
+      return av < bv ? -d : av > bv ? d : 0;
+    });
+
+    const cols = [
+      ["type","Zugart"],["number","Zug"],["depPlanned","Abfahrt Soll"],["depActual","Abfahrt Ist"],
+      ["depDelay","Versp. Abfahrt"],["arrPlanned","Ankunft Soll"],["arrActual","Ankunft Ist"],
+      ["arrDelay","Versp. Ankunft"],["delayMeasure","Versp. gewertet"],["depDate","Datum"],["end","Endziel"],["flags","Hinweis"]
+    ];
+    const thead = document.querySelector("#tbl thead");
+    thead.innerHTML = "<tr>" + cols.map(([k,label])=>{
+      const arrow = state.sort.key===k ? (state.sort.dir>0?" ▲":" ▼") : "";
+      return `<th data-key="${k}">${label}${arrow}</th>`;
+    }).join("") + "</tr>";
+    thead.querySelectorAll("th").forEach(th=>{
+      th.onclick = ()=>{ const k=th.dataset.key;
+        if(state.sort.key===k) state.sort.dir*=-1; else { state.sort.key=k; state.sort.dir=1; }
+        render(); };
+    });
+
+    const tbody = document.querySelector("#tbl tbody");
+    if(!rows.length){
+      tbody.innerHTML = `<tr><td colspan="${cols.length}" class="empty">Keine verspäteten Fahrten für diese Auswahl gefunden.</td></tr>`;
+    }else{
+      tbody.innerHTML = rows.map(t=>{
+        const flags = [];
+        if(t.cancelled) flags.push('<span class="badge cancel">Ausfall</span>');
+        if(t.isReplacement) flags.push(`<span class="badge rep">Ersatzzug${t.replacedNumber?' für '+t.replacedType+' '+t.replacedNumber:''}</span>`);
+        if(t.depAdditional || t.arrAdditional) flags.push('<span class="badge">Zusatzhalt</span>');
+        const eligible = t.cancelled || (t.arrDelay != null && t.arrDelay >= 60);
+        if(eligible) flags.push(`<button class="secondary tiny" data-fg="${t.key}" title="Fahrgastrechte-Formular für diese Fahrt ausfüllen">PDF</button>`);
+        return `<tr>
+          <td><span class="badge type">${t.type}</span></td>
+          <td>${t.number}</td>
+          <td>${fmtDT(t.depPlanned)}</td>
+          <td>${fmtDT(t.depActual)}</td>
+          <td class="delay ${delayClass(t.depDelay)}">${t.depDelay==null?"–":(t.depDelay>0?"+":"")+t.depDelay}</td>
+          <td>${fmtDT(t.arrPlanned)}</td>
+          <td>${fmtDT(t.arrActual)}</td>
+          <td class="delay ${delayClass(t.arrDelay)}">${t.arrDelay==null?"–":(t.arrDelay>0?"+":"")+t.arrDelay}</td>
+          <td class="delay ${delayClass(t.delayMeasure)}">${t.delayMeasure==null?"–":t.delayMeasure}</td>
+          <td>${t.depDate}</td>
+          <td>${t.finalDestination || "–"}</td>
+          <td>${flags.join(" ")}</td>
+        </tr>`;
+      }).join("");
+    }
+    document.getElementById("results").style.display = "block";
+    document.getElementById("tableNote").textContent =
+      `${rows.length} Fahrten · Verspätung in Minuten (Ist − Soll, minutengenau; negative Werte = verfrüht) · ` +
+      `Zeiten in deutscher Ortszeit · Klick auf Spaltenkopf sortiert · ${(res.bytes/1e6).toFixed(1)} MB geladen.`;
+  }
+
+  // ---------- CSV ----------
+  function exportCsv(){
+    const res = state.result; if(!res) return;
+    const head = ["Zugart","Zugnummer","Abfahrt_Soll","Abfahrt_Ist","Verspaetung_Abfahrt_min",
+      "Ankunft_Soll","Ankunft_Ist","Verspaetung_Ankunft_min","Verspaetung_gewertet_min",
+      "Datum","Startbahnhof","Zielbahnhof","Endziel","Ausfall","Ersatzzug","Zusatzhalt"];
+    const q = v => '"' + String(v==null?"":v).replace(/"/g,'""') + '"';
+    const lines = [head.join(";")];
+    for(const t of (res.trains||[])){
+      lines.push([
+        t.type,t.number,fmtDT(t.depPlanned),fmtDT(t.depActual),t.depDelay,
+        fmtDT(t.arrPlanned),fmtDT(t.arrActual),t.arrDelay,t.delayMeasure,
+        t.depDate,res.params.from,res.params.to,t.finalDestination,
+        t.cancelled?"ja":"nein", t.isReplacement?"ja":"nein", (t.depAdditional||t.arrAdditional)?"ja":"nein"
+      ].map(q).join(";"));
+    }
+    const blob = new Blob(["\ufeff" + lines.join("\r\n")], {type:"text/csv;charset=utf-8"});
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `verspaetungen_${res.params.from.replace(/\W+/g,"_")}_${res.params.to.replace(/\W+/g,"_")}_${res.range.start}_${res.range.end}.csv`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  }
+
+  // ======================================================================
+  // Fahrgastrechte: Formular ausfüllen (Cookie-gespeicherte Personendaten)
+  // ======================================================================
+
+  const FG_FIELDS = {
+    anrede: "fg_anrede", academic: "fg_academic", firstname: "fg_firstname",
+    lastname: "fg_lastname", street: "fg_street", housenumber: "fg_housenumber",
+    postcode: "fg_postcode", city: "fg_city", country: "fg_country",
+    telephone: "fg_phone", emailaddress: "fg_email",
+    email_reply: "fg_email_reply", englishreply: "fg_english",
+    ticket: "fg_ticket", ticketnumber: "fg_ticketnumber", birthdate: "fg_birthdate",
+    compensation: "fg_comp", accountholder: "fg_accountholder", iban: "fg_iban",
+    bic: "fg_bic", reference: "fg_referencenumber", price: "fg_price",
+    further_noseat: "fg_noseat", further_nobicycle: "fg_nobicycle",
+    additional_ticket: "fg_add_ticket", additional_transport: "fg_add_transport",
+    additional_overnight: "fg_add_overnight", further_other: "fg_further_other",
+    further_text: "fg_further_text", date: "fg_date",
+  };
+
+  function fgReadForm(){
+    const out = {};
+    for(const [key, id] of Object.entries(FG_FIELDS)){
+      const el = document.getElementById(id);
+      if(!el) continue;
+      out[key] = el.type === "checkbox" ? el.checked : el.value;
+    }
+    return out;
+  }
+
+  function fgWriteForm(data){
+    const d = data || {};
+    for(const [key, id] of Object.entries(FG_FIELDS)){
+      const el = document.getElementById(id);
+      if(!el) continue;
+      if(el.type === "checkbox") el.checked = !!d[key];
+      else if(d[key] != null) el.value = d[key];
+    }
+    fgSyncTicketUi(); fgSyncCompUi();
+  }
+
+  function fgSyncTicketUi(){
+    const ticket = document.getElementById("fg_ticket").value;
+    const labels = { digital:"Auftragsnummer", bahncard100:"BahnCard-Nummer",
+                     season:"Zeitkarten-Nummer", bahnbonus:"BahnBonus-Nummer", other:"" };
+    const lab = document.getElementById("fg_ticketnum_label");
+    if(lab) lab.textContent = labels[ticket] || "Nummer";
+    const wrap = document.getElementById("fg_ticketnum_wrap");
+    if(wrap) wrap.style.display = ticket === "other" ? "none" : "";
+    const bw = document.getElementById("fg_birth_wrap");
+    if(bw) bw.style.display = ticket === "bahncard100" ? "" : "none";
+  }
+
+  function fgSyncCompUi(){
+    const bank = document.getElementById("fg_bank_wrap");
+    if(bank) bank.style.display = document.getElementById("fg_comp").value === "geldauszahlung" ? "" : "none";
+  }
+
+  function fgSetStatus(text, cls){
+    const el = document.getElementById("fgStatus");
+    if(!el) return;
+    el.textContent = text || "";
+    el.style.color = cls === "err" ? "#fca5a5" : "#86efac";
+  }
+
+  function fgInitUI(){
+    fgWriteForm(window.FGForm ? window.FGForm.loadPersonal() : {});
+    document.getElementById("fg_ticket").onchange = fgSyncTicketUi;
+    document.getElementById("fg_comp").onchange = fgSyncCompUi;
+    document.getElementById("fgSave").onclick = ()=>
+      { window.FGForm.savePersonal(fgReadForm()); fgSetStatus("Gespeichert – gilt für diesen Browser."); };
+    document.getElementById("fgClear").onclick = ()=>{
+      window.FGForm.clearPersonal(); fgWriteForm({}); fgSetStatus("Gespeicherte Angaben gelöscht.");
+    };
+    document.addEventListener("click", (ev)=>{
+      const btn = ev.target.closest && ev.target.closest("button[data-fg]");
+      if(!btn) return;
+      const key = btn.getAttribute("data-fg");
+      const t = ((state.result && state.result.trains) || []).find(x => x.key === key);
+      if(t) fgDownloadForTrain(t);
+    });
+    const all = document.getElementById("fgAll");
+    if(all) all.onclick = fgDownloadAll;
+  }
+
+  // Zeiten im Browser-Kern sind Millisekunden -> in "YYYY-MM-DD HH:MM" wandeln
+  function fgStamp(ms){
+    if(ms == null) return null;
+    const d = new Date(ms), p = x => String(x).padStart(2,"0");
+    return `${d.getUTCFullYear()}-${p(d.getUTCMonth()+1)}-${p(d.getUTCDate())} `
+         + `${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`;
+  }
+
+  function fgPersonFromForm(form){
+    const res = state.result || { params:{} };
+    const p = {
+      personal: form.anrede || "frau",
+      personal_academic: form.academic, personal_firstname: form.firstname,
+      personal_lastname: form.lastname, personal_street: form.street,
+      personal_housenumber: form.housenumber, personal_postcode: form.postcode,
+      personal_city: form.city, personal_country: form.country || "D",
+      personal_telephone: form.telephone, personal_emailaddress: form.emailaddress,
+      personal_englishreply: !!form.englishreply,
+      ticket: form.ticket || "digital",
+      ticket_digital_number: form.ticketnumber, ticket_bahncard100_number: form.ticketnumber,
+      ticket_season_number: form.ticketnumber, ticket_bahnbonus_number: form.ticketnumber,
+      birthdate: form.birthdate,
+      compensation: form.compensation || "geldauszahlung",
+      compensation_accountholder: form.accountholder, compensation_iban: form.iban,
+      compensation_bic: form.bic, compensation_referencenumber: form.reference,
+      additional_ticket: !!form.additional_ticket, additional_transport: !!form.additional_transport,
+      additional_overnight: !!form.additional_overnight,
+      further_noseat: !!form.further_noseat, further_nobicycle: !!form.further_nobicycle,
+      further_other: !!form.further_other, further_text: form.further_text,
+      planned_departure_station: res.params.from, planned_destination_station: res.params.to,
+    };
+    if(!form.email_reply || !form.emailaddress) p.personal_emailaddress = undefined;
+    p.personal_email = !!form.email_reply;
+    if(form.date){ const q = String(form.date).split("-"); p.date = q.length===3 ? `${q[2]}.${q[1]}.${q[0]}` : form.date; }
+    return p;
+  }
+
+  function fgRideFromTrain(t){
+    const res = state.result || { params:{} };
+    return {
+      from: res.params.from || t.fromStation, to: res.params.to || t.toStation,
+      depPlanned: fgStamp(t.depPlanned), arrPlanned: fgStamp(t.arrPlanned),
+      arrActual: fgStamp(t.arrActual), cancelled: !!t.cancelled,
+      trainType: t.type, trainNumber: t.number,
+    };
+  }
+
+  async function fgDownloadForTrain(t){
+    const form = fgReadForm();
+    if(!form.firstname || !form.lastname){
+      fgSetStatus("Bitte zuerst Vorname und Name unter „Fahrgastrechte-Formular“ eintragen.", "err");
+      document.getElementById("fgDetails").open = true;
+      return;
+    }
+    try{
+      const p = fgPersonFromForm(form);
+      const data = window.FGForm.buildData(fgRideFromTrain(t), p);
+      const tpl = await fgTemplateBytes();
+      const bytes = await window.FGForm.fill(tpl, data);
+      const name = `fahrgastrechte_${(t.type||"").toLowerCase()}${t.number||""}_${(t.depDate||"")}.pdf`;
+      fgSaveBytes(bytes, name);
+      const d = window.FGForm.entitlement(t.cancelled ? 999 : (t.arrDelay||0), parseFloat(form.price||0));
+      fgSetStatus(`PDF erzeugt: ${name} – ${d.note}`, "");
+    }catch(err){
+      fgSetStatus("Fehler: " + err.message, "err");
+    }
+  }
+
+  async function fgDownloadAll(){
+    const res = state.result;
+    if(!res || !(res.trains||[]).length){ showMessage("Erst eine Abfrage ausführen.", "err"); return; }
+    const form = fgReadForm();
+    if(!form.firstname || !form.lastname){
+      showMessage("Bitte zuerst Vorname und Name unter „Fahrgastrechte-Formular“ eintragen.", "err");
+      document.getElementById("fgDetails").open = true;
+      return;
+    }
+    const eligible = res.trains.filter(t => t.cancelled || (t.arrDelay != null && t.arrDelay >= 60));
+    if(!eligible.length){ showMessage("Keine Fahrt mit ≥ 60 min Verspätung oder Ausfall in der Liste.", "info"); return; }
+    const p = fgPersonFromForm(form);
+    const tpl = await fgTemplateBytes();
+    let n = 0;
+    for(const t of eligible){
+      const data = window.FGForm.buildData(fgRideFromTrain(t), p);
+      const bytes = await window.FGForm.fill(tpl, data);
+      fgSaveBytes(bytes, `fahrgastrechte_${(t.type||"").toLowerCase()}${t.number||""}_${(t.depDate||"")}.pdf`);
+      n++;
+      await new Promise(r => setTimeout(r, 300));
+    }
+    showMessage(`${n} Formular(e) erzeugt – je Verspätung ≥ 60 min ein PDF.`, "info");
+  }
+
+  function fgSaveBytes(bytes, filename){
+    const blob = new Blob([bytes], {type: "application/pdf"});
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href), 4000);
+  }
+
+  let _fgTemplate = null;
+  async function fgTemplateBytes(){
+    if(_fgTemplate) return _fgTemplate;
+    const b64 = window.__FGTEMPLATE_B64__;
+    if(!b64) throw new Error("Formular-Vorlage fehlt im Build.");
+    const bin = atob(b64);
+    const out = new Uint8Array(bin.length);
+    for(let i=0;i<bin.length;i++) out[i] = bin.charCodeAt(i);
+    _fgTemplate = out;
+    return _fgTemplate;
+  }
+
+  fgInitUI();
+})();
+</script>
+</body>
+</html>
