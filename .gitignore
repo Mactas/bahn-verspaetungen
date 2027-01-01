@@ -1,0 +1,40 @@
+# --- Daten & Caches -------------------------------------------------------
+# Heruntergeladene Parquet-Dateien (60–400 MB je Monat) und die daraus
+# erzeugten Artefakte werden nicht eingecheckt, sondern lokal/CI gebaut.
+webapp/cache/
+cache/
+*.parquet
+*.parquet.part
+*.tar
+*.tar.part
+
+# generierte Artefakte (siehe README → "Nicht im Repository")
+webapp/stations.json
+webapp/standalone/hyparquet.bundle.js
+webapp/standalone/verspaetungen_browser.html
+
+# --- Python ---------------------------------------------------------------
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+
+# --- Node / Tooling -------------------------------------------------------
+node_modules/
+package-lock.json
+
+# --- Betriebssystem / Editor ---------------------------------------------
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+
+# --- Lokale Zugangsdaten --------------------------------------------------
+# Niemals echte Zugangsdaten committen.
+.env
+.env.*
+!.env.example

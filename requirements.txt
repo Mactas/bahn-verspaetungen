@@ -1,0 +1,5 @@
+# Server-Variante (webapp/)
+fastapi>=0.110
+uvicorn>=0.29
+duckdb>=1.0
+requests>=2.31
