@@ -19,8 +19,7 @@ python3 webapp/standalone/build.py --rebuild-lib
 xdg-open webapp/standalone/verspaetungen_browser.html
 ```
 
-Die GitHub-Action `Artefakte bauen` stellt die fertige Datei zusätzlich als
-Workflow-Artefakt `standalone-html` bereit.
+Alternativ erzeugt der Server `stations.json` beim ersten Start selbst.
 
 Voraussetzung: Internetzugang zu `huggingface.co` (Datenquelle). Alles andere – Bibliothek,
 Bahnhofsliste, Logik – steckt in der Datei.
