@@ -1,0 +1,510 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Verspätete Fernzüge auf einer Bahnstrecke</title>
+<style>
+  :root{
+    --bg:#0f172a; --panel:#1e293b; --panel2:#273549; --text:#e2e8f0; --muted:#94a3b8;
+    --accent:#38bdf8; --accent2:#0ea5e9; --ok:#22c55e; --warn:#f59e0b; --bad:#ef4444;
+    --border:#334155;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+       background:var(--bg);color:var(--text)}
+  header{padding:20px 24px 8px;border-bottom:1px solid var(--border);background:linear-gradient(180deg,#16233a,#0f172a)}
+  h1{margin:0 0 4px;font-size:20px;font-weight:650;letter-spacing:.2px}
+  header p{margin:0;color:var(--muted);font-size:12.5px}
+  main{padding:18px 24px 60px;max-width:1500px;margin:0 auto}
+  .card{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:16px 18px;margin-bottom:16px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
+  label{display:block;font-size:12px;color:var(--muted);margin-bottom:5px;text-transform:uppercase;letter-spacing:.5px}
+  input[type=text],input[type=date],input[type=number],select{
+    width:100%;padding:9px 10px;border-radius:8px;border:1px solid var(--border);
+    background:#0b1220;color:var(--text);font-size:14px;outline:none}
+  input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 2px rgba(56,189,248,.18)}
+  .suggest{position:relative}
+  .suggest-list{position:absolute;z-index:30;top:100%;left:0;right:0;background:#0b1220;border:1px solid var(--border);
+    border-radius:8px;margin-top:4px;max-height:260px;overflow:auto;box-shadow:0 12px 30px rgba(0,0,0,.45)}
+  .suggest-item{padding:8px 10px;cursor:pointer;display:flex;justify-content:space-between;gap:10px;font-size:13.5px}
+  .suggest-item:hover,.suggest-item.active{background:#16233a}
+  .suggest-item small{color:var(--muted);font-size:11px;white-space:nowrap}
+  .chips{display:flex;flex-wrap:wrap;gap:6px}
+  .chip{display:inline-flex;align-items:center;gap:6px;padding:4px 9px;border-radius:999px;font-size:12px;
+    background:#0b1220;border:1px solid var(--border);color:var(--muted)}
+  .chip.on{background:rgba(56,189,248,.14);border-color:rgba(56,189,248,.5);color:#bfe9ff}
+  .row{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end}
+  .actions{margin-top:14px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  button{background:var(--accent2);color:#04121f;border:none;border-radius:8px;padding:10px 18px;font-weight:650;
+    font-size:14px;cursor:pointer}
+  button.secondary{background:#334155;color:var(--text);font-weight:500;padding:7px 12px;font-size:12.5px}
+  button:disabled{opacity:.55;cursor:not-allowed}
+  .progress-wrap{flex:1;min-width:200px;display:none}
+  .progress{height:8px;border-radius:99px;background:#0b1220;overflow:hidden;border:1px solid var(--border)}
+  .progress > div{height:100%;width:0;background:linear-gradient(90deg,#0ea5e9,#38bdf8);transition:width .25s}
+  .progress-note{font-size:12px;color:var(--muted);margin-top:4px}
+  .hint{font-size:12px;color:var(--muted)}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px}
+  .stat{background:var(--panel2);border:1px solid var(--border);border-radius:10px;padding:10px 12px}
+  .stat b{display:block;font-size:19px;font-weight:650}
+  .stat span{font-size:11.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th{position:sticky;top:0;background:#16233a;text-align:left;padding:8px 8px;color:#cbd5e1;font-weight:600;
+     border-bottom:1px solid var(--border);cursor:pointer;white-space:nowrap;z-index:2}
+  th:hover{color:#fff}
+  td{padding:7px 8px;border-bottom:1px solid rgba(51,65,85,.55);white-space:nowrap}
+  tr:hover td{background:rgba(56,189,248,.05)}
+  .table-wrap{max-height:64vh;overflow:auto;border:1px solid var(--border);border-radius:10px}
+  .delay{font-weight:700}
+  .d0{color:#94a3b8}.d1{color:#fbbf24}.d2{color:#f97316}.d3{color:#ef4444}
+  .badge{display:inline-block;padding:1px 7px;border-radius:999px;font-size:11px;border:1px solid var(--border);
+    background:#0b1220;color:#cbd5e1}
+  .badge.type{background:rgba(56,189,248,.12);border-color:rgba(56,189,248,.4);color:#bfe9ff}
+  .badge.cancel{background:rgba(239,68,68,.15);border-color:rgba(239,68,68,.5);color:#fecaca}
+  .badge.rep{background:rgba(245,158,11,.15);border-color:rgba(245,158,11,.5);color:#fde68a}
+  .warnbox{border:1px solid rgba(245,158,11,.45);background:rgba(245,158,11,.1);color:#fde68a;padding:10px 12px;
+    border-radius:9px;margin-bottom:12px;font-size:13px}
+  .err{border-color:rgba(239,68,68,.5);background:rgba(239,68,68,.12);color:#fecaca}
+  .empty{color:var(--muted);padding:22px;text-align:center}
+  .toolbar{display:flex;gap:10px;align-items:center;justify-content:space-between;margin-bottom:10px;flex-wrap:wrap}
+  footer{padding:0 24px 30px;color:var(--muted);font-size:11.5px;max-width:1500px;margin:0 auto}
+  a{color:var(--accent)}
+  details summary{cursor:pointer;color:var(--muted);font-size:12.5px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Verspätete Fernzüge auf einer Bahnstrecke</h1>
+  <p>Start- und Zielbahnhof wählen, Zeitraum festlegen – alle ICE/IC-Fahrten, die auf der Strecke Verspätung hatten.</p>
+</header>
+
+<main>
+  <div class="card">
+    <div class="grid">
+      <div>
+        <label for="from">Startbahnhof</label>
+        <div class="suggest">
+          <input id="from" type="text" placeholder="z. B. Frankfurt (Main) Hbf" autocomplete="off" value="Frankfurt (Main) Hbf" />
+          <div class="suggest-list" id="fromList" style="display:none"></div>
+        </div>
+      </div>
+      <div>
+        <label for="to">Zielbahnhof</label>
+        <div class="suggest">
+          <input id="to" type="text" placeholder="z. B. Berlin Hauptbahnhof" autocomplete="off" value="Berlin Hauptbahnhof" />
+          <div class="suggest-list" id="toList" style="display:none"></div>
+        </div>
+      </div>
+      <div>
+        <label for="start">Von Datum</label>
+        <input id="start" type="date" />
+      </div>
+      <div>
+        <label for="end">Bis Datum</label>
+        <input id="end" type="date" />
+      </div>
+      <div>
+        <label for="mindelay">Mindestverspätung (Min.)</label>
+        <input id="mindelay" type="number" min="0" max="600" step="1" value="1" />
+      </div>
+      <div>
+        <label for="measure">Wertung</label>
+        <select id="measure">
+          <option value="max" selected>max(Ankunft, Abfahrt)</option>
+          <option value="arrival">Ankunft am Ziel</option>
+          <option value="departure">Abfahrt am Start</option>
+        </select>
+      </div>
+    </div>
+
+    <div style="margin-top:14px">
+      <label>Zugarten</label>
+      <div class="chips" id="types"></div>
+    </div>
+
+    <div class="row" style="margin-top:14px;align-items:flex-end">
+      <div style="flex:1 1 260px;min-width:220px">
+        <label for="source">Datenquelle</label>
+        <select id="source">
+          <option value="huggingface" selected>Hugging Face – Standard (2024-07 … 2026-11, ohne Anmeldung)</option>
+          <option value="mobilithek">Mobilithek / Bahn-Vorhersage (2021 … 2025, Login nötig)</option>
+        </select>
+      </div>
+    </div>
+    <div id="mobBox" style="display:none;margin-top:10px">
+      <div class="row">
+        <div style="flex:1 1 220px">
+          <label for="mobUser">Mobilithek E-Mail</label>
+          <input id="mobUser" type="text" autocomplete="off" placeholder="name@example.org" />
+        </div>
+        <div style="flex:1 1 220px">
+          <label for="mobPass">Mobilithek Passwort</label>
+          <input id="mobPass" type="password" autocomplete="off" placeholder="wird nicht gespeichert" />
+        </div>
+        <div>
+          <button class="secondary" id="mobCheck" type="button">Zugriff prüfen</button>
+        </div>
+      </div>
+      <p class="hint" id="mobNote" style="margin-top:8px">
+        Zugangsdaten werden nur für die Anfrage an den Server geschickt und <b>nicht gespeichert</b>.
+      </p>
+    </div>
+
+    <div class="actions">
+      <button id="run">Verspätete Züge anzeigen</button>
+      <label class="chip" style="cursor:pointer"><input type="checkbox" id="cancel" style="margin:0" /> auch ausgefallene Halte</label>
+      <div class="progress-wrap" id="progWrap">
+        <div class="progress"><div id="progBar"></div></div>
+        <div class="progress-note" id="progNote">…</div>
+      </div>
+    </div>
+    <p class="hint" id="metaHint" style="margin-top:12px">Lade Datenquellen-Info …</p>
+  </div>
+
+  <div id="messages"></div>
+  <div id="summary" class="card" style="display:none">
+    <div class="toolbar">
+      <b id="summaryTitle"></b>
+      <div>
+        <button class="secondary" id="csv">CSV exportieren</button>
+      </div>
+    </div>
+    <div class="stats" id="stats"></div>
+  </div>
+
+  <div id="results" class="card" style="display:none">
+    <div class="table-wrap">
+      <table id="tbl">
+        <thead></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <p class="hint" style="margin-top:10px" id="tableNote"></p>
+  </div>
+</main>
+
+<footer>
+  Quellen: <a href="https://huggingface.co/datasets/piebro/deutsche-bahn-data" target="_blank" rel="noopener">piebro/deutsche-bahn-data</a>
+  (CC BY 4.0, Daten der Deutschen Bahn aus der Timetables-API, monatlich, ab 2024-07) und
+  <a href="https://mobilithek.info/offers/938616012299546624" target="_blank" rel="noopener">Mobilithek: Geparste Zugverspätungen</a>
+  (ODbL, Bahn-Vorhersage / DB / Trainline / DELFI, Jahres-Archive ab 2021) – Zeitstempel in deutscher Ortszeit.
+  Haltestellen-Zuordnung über die Haltenummer der Fahrt (<code>train_line_station_num</code>).
+  Mobilithek-Zugangsdaten werden nur für die Anfrage an den Server übertragen und nicht gespeichert.
+</footer>
+
+<script>
+const TYPES = ["ICE","IC","EC","ECE","RJ","RJX","FLX","NJ","EN","TGV"];
+const state = { types: new Set(["ICE","IC"]), result: null, sort: { key: "dep_planned", dir: 1 } };
+
+// ---------- Initialisierung ----------
+(async function init(){
+  const meta = await (await fetch("/api/meta")).json();
+  const months = meta.months || [];
+  const last = months[months.length-1];
+  const hint = document.getElementById("metaHint");
+  state.hfMetaHint = months.length
+    ? `Daten verfügbar: <b>${months[0]}</b> bis <b>${last}</b>` +
+      ` (${months.length} Monatsdateien, Quelle Hugging Face). Monatsdateien werden beim ersten Abruf geladen und lokal zwischengespeichert.`
+    : `Keine Datenmonate verfügbar (offline und kein Cache). Bitte Internetverbindung prüfen – die Monatsdateien werden von Hugging Face geladen.`;
+  hint.innerHTML = state.hfMetaHint;
+
+  const typBox = document.getElementById("types");
+  TYPES.forEach(t=>{
+    const el = document.createElement("span");
+    el.className = "chip" + (state.types.has(t) ? " on":"");
+    el.textContent = t;
+    el.onclick = ()=>{ if(state.types.has(t)) state.types.delete(t); else state.types.add(t);
+      el.classList.toggle("on"); };
+    typBox.appendChild(el);
+  });
+
+  // Standardzeitraum: letzter vollständiger Monat
+  const s = document.getElementById("start"), e = document.getElementById("end");
+  if(months.length){
+    const y = +last.slice(0,4), m = +last.slice(5,7);
+    const firstOfMonth = `${last}-01`;
+    const lastDay = new Date(y, m, 0).getDate();
+    s.value = firstOfMonth;
+    e.value = `${last}-${String(lastDay).padStart(2,"0")}`;
+  } else {
+    s.value = "2026-11-01"; e.value = "2026-11-07";
+  }
+  setupSuggest("from","fromList");
+  setupSuggest("to","toList");
+  document.getElementById("run").onclick = runQuery;
+  document.getElementById("csv").onclick = exportCsv;
+  document.getElementById("source").onchange = onSourceChange;
+  document.getElementById("mobCheck").onclick = checkMobilithek;
+  onSourceChange();
+})();
+
+// ---------- Datenquelle ----------
+function onSourceChange(){
+  const src = document.getElementById("source").value;
+  document.getElementById("mobBox").style.display = src === "mobilithek" ? "" : "none";
+  const hint = document.getElementById("metaHint");
+  if(src === "mobilithek"){
+    hint.innerHTML = "Mobilithek liefert Jahres-Archive <b>2021–2025</b> (ODbL, ~56 GB gesamt). " +
+      "Beim ersten Zugriff auf einen Monat wird das Jahresarchiv geladen und der Monat normalisiert " +
+      "– das dauert einige Minuten und braucht ein freigegebenes Abonnement.";
+  } else {
+    hint.innerHTML = state.hfMetaHint || "Lade Datenquellen-Info …";
+  }
+}
+
+async function checkMobilithek(){
+  const user = document.getElementById("mobUser").value.trim();
+  const pass = document.getElementById("mobPass").value;
+  const note = document.getElementById("mobNote");
+  if(!user || !pass){ note.textContent = "Bitte E-Mail und Passwort eingeben."; note.style.color = "#fca5a5"; return; }
+  note.textContent = "Prüfe Zugangsdaten …"; note.style.color = "";
+  try{
+    const r = await fetch("/api/mobilithek/status", {method:"POST", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({user, password: pass})});
+    const d = await r.json();
+    if(!r.ok){ note.textContent = "Fehler: " + (d.detail || r.statusText); note.style.color = "#fca5a5"; return; }
+    if(d.accessible){
+      note.innerHTML = `Login OK – Zugriff <b>freigegeben</b>. Archive: ` +
+        d.files.map(f => `${f.name} (${(f.size/1e9).toFixed(1)} GB)`).join(", ") +
+        (d.cached_months && d.cached_months.length ? ` · bereits geladen: ${d.cached_months.join(", ")}` : "");
+      note.style.color = "#86efac";
+    } else {
+      note.innerHTML = `Login OK, aber der Datenzugriff ist <b>nicht freigegeben</b> (HTTP 403 beim Download). ` +
+        `Das Angebot ist NON_PUBLIC: Als Bestellmanager einer Organisation auf der Mobilithek-Angebotsseite ` +
+        `„Abonnieren“ beantragen und die Freigabe durch Bahn-Vorhersage abwarten.`;
+      note.style.color = "#fde68a";
+    }
+  }catch(err){
+    note.textContent = "Fehler: " + err.message; note.style.color = "#fca5a5";
+  }
+}
+
+// ---------- Bahnhofsvorschläge ----------
+function setupSuggest(inputId, listId){
+  const inp = document.getElementById(inputId), list = document.getElementById(listId);
+  let timer = null, items = [], active = -1;
+
+  async function load(){
+    const q = inp.value.trim();
+    const r = await fetch("/api/stations?q="+encodeURIComponent(q)+"&limit=25");
+    items = await r.json();
+    active = -1;
+    render();
+  }
+  function render(){
+    list.innerHTML = "";
+    if(!items.length){ list.style.display="none"; return; }
+    items.forEach((st,i)=>{
+      const d = document.createElement("div");
+      d.className = "suggest-item" + (i===active ? " active":"");
+      d.innerHTML = `<span>${st.n}</span><small>${st.e[0]} · ${st.l>0? st.l+" Fernverkehrshalte" : "Nahverkehr"}</small>`;
+      d.onmousedown = ev=>{ ev.preventDefault(); inp.value = st.n; list.style.display="none"; };
+      list.appendChild(d);
+    });
+    list.style.display = "block";
+  }
+  inp.addEventListener("input", ()=>{ clearTimeout(timer); timer=setTimeout(load,180); });
+  inp.addEventListener("focus", load);
+  inp.addEventListener("blur", ()=>setTimeout(()=>list.style.display="none",120));
+  inp.addEventListener("keydown", ev=>{
+    if(list.style.display==="none") return;
+    if(ev.key==="ArrowDown"){ active=(active+1)%items.length; render(); ev.preventDefault(); }
+    else if(ev.key==="ArrowUp"){ active=(active-1+items.length)%items.length; render(); ev.preventDefault(); }
+    else if(ev.key==="Enter" && active>=0){ inp.value = items[active].n; list.style.display="none"; ev.preventDefault(); }
+  });
+}
+
+// ---------- Abfrage ----------
+async function runQuery(){
+  const btn = document.getElementById("run");
+  const source = document.getElementById("source").value;
+  const body = {
+    from_station: document.getElementById("from").value.trim(),
+    to_station: document.getElementById("to").value.trim(),
+    start_date: document.getElementById("start").value,
+    end_date: document.getElementById("end").value,
+    train_types: [...state.types],
+    min_delay: parseInt(document.getElementById("mindelay").value || "1", 10),
+    include_cancelled: document.getElementById("cancel").checked,
+    measure: document.getElementById("measure").value,
+    source: source,
+  };
+  clearMessages();
+  if(!body.from_station || !body.to_station){ showMessage("Bitte Start- und Zielbahnhof eingeben.","err"); return; }
+  if(!body.start_date || !body.end_date){ showMessage("Bitte Datumsbereich angeben.","err"); return; }
+  if(body.end_date < body.start_date){ showMessage("Enddatum liegt vor dem Startdatum.","err"); return; }
+  if(!body.train_types.length){ showMessage("Bitte mindestens eine Zugart wählen.","err"); return; }
+  if(source === "mobilithek"){
+    body.mobilithek_user = document.getElementById("mobUser").value.trim();
+    body.mobilithek_password = document.getElementById("mobPass").value;
+    if(!body.mobilithek_user || !body.mobilithek_password){
+      showMessage("Für die Mobilithek-Quelle bitte E-Mail und Passwort eingeben.","err"); return;
+    }
+  }
+
+  btn.disabled = true;
+  const wrap = document.getElementById("progWrap"); wrap.style.display="block";
+  document.getElementById("progBar").style.width = "2%";
+  document.getElementById("progNote").textContent = "Anfrage gesendet …";
+  document.getElementById("summary").style.display="none";
+  document.getElementById("results").style.display="none";
+
+  try{
+    const r = await fetch("/api/query", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)});
+    if(!r.ok){ const t = await r.json().catch(()=>({detail:r.statusText})); throw new Error(t.detail || r.statusText); }
+    const { job_id } = await r.json();
+
+    let job;
+    for(;;){
+      await new Promise(res=>setTimeout(res, 400));
+      job = await (await fetch("/api/job/"+job_id)).json();
+      document.getElementById("progBar").style.width = Math.max(2, Math.round((job.progress||0)*100)) + "%";
+      document.getElementById("progNote").textContent = job.message || "…";
+      if(job.status !== "running") break;
+    }
+    if(job.status === "error"){
+      if(job.error_code === "mobilithek_access"){
+        throw new Error(job.error || "Mobilithek-Zugriff nicht möglich");
+      }
+      throw new Error(job.error || "Fehler bei der Abfrage");
+    }
+
+    const rr = await fetch("/api/job/"+job_id+"/result");
+    if(!rr.ok){ const t = await rr.json().catch(()=>({detail:rr.statusText})); throw new Error(t.detail || rr.statusText); }
+    state.result = await rr.json();
+    render();
+  }catch(err){
+    showMessage("Fehler: " + err.message, "err");
+  }finally{
+    btn.disabled = false;
+    wrap.style.display = "none";
+  }
+}
+
+function clearMessages(){ document.getElementById("messages").innerHTML = ""; }
+function showMessage(text, cls){
+  const d = document.createElement("div");
+  d.className = "warnbox " + (cls||"");
+  d.textContent = text;
+  document.getElementById("messages").appendChild(d);
+}
+
+// ---------- Darstellung ----------
+function fmtTime(s){ return s ? s.slice(11,16) : "–"; }
+function fmtDate(s){ return s ? s.slice(0,10) : "–"; }
+function delayClass(d){ if(d==null) return "d0"; if(d<=0) return "d0"; if(d<=5) return "d1"; if(d<=15) return "d2"; return "d3"; }
+function fmtMin(v){ return v==null ? "–" : (Math.round(v*10)/10).toString(); }
+
+function render(){
+  const res = state.result;
+  if(!res) return;
+  clearMessages();
+  (res.warnings||[]).forEach(w=>showMessage(w,""));
+
+  const st = res.stats;
+  const sum = document.getElementById("summary");
+  sum.style.display = "block";
+  const srcLabel = res.params.source === "mobilithek" ? "Mobilithek (Bahn-Vorhersage)" : "Hugging Face";
+  document.getElementById("summaryTitle").textContent =
+    `${res.params.from} → ${res.params.to}` +
+    ` · ${res.range.start} bis ${res.range.end}` +
+    ` · ${res.params.types.join("/")}` +
+    ` · Verspätung ≥ ${res.params.min_delay} min (${res.params.measure==="max"?"max. Ankunft/Abfahrt":res.params.measure==="arrival"?"Ankunft":"Abfahrt"})` +
+    ` · Quelle: ${srcLabel}`;
+
+  const cards = [
+    ["Fahrten auf der Strecke", st.matched],
+    ["davon verspätet gelistet", st.listed],
+    ["ausgefallen", st.canceled],
+    ["Mittlere Verspätung (alle)", fmtMin(st.mean) + (st.mean!=null?" min":"")],
+    ["Median (alle)", fmtMin(st.median) + (st.median!=null?" min":"")],
+    ["P90 (alle)", fmtMin(st.p90) + (st.p90!=null?" min":"")],
+    ["Maximum", fmtMin(st.max) + (st.max!=null?" min":"")],
+    ["≤ 6 min (pünktlich)", st.pct_on_time_le6!=null ? st.pct_on_time_le6.toFixed(1)+" %" : "–"],
+  ];
+  document.getElementById("stats").innerHTML = cards.map(([k,v])=>
+    `<div class="stat"><b>${v}</b><span>${k}</span></div>`).join("");
+
+  const rows = (res.trains||[]).slice().sort((a,b)=>{
+    const k = state.sort.key, d = state.sort.dir;
+    let av = a[k], bv = b[k];
+    if(av==null) av = d>0 ? Infinity : -Infinity;
+    if(bv==null) bv = d>0 ? Infinity : -Infinity;
+    return av < bv ? -d : av > bv ? d : 0;
+  });
+
+  const cols = [
+    ["train_type","Zugart"],["number","Zug"],["dep_planned","Abfahrt Soll"],["dep_actual","Abfahrt Ist"],
+    ["dep_delay","Versp. Abfahrt"],["arr_planned","Ankunft Soll"],["arr_actual","Ankunft Ist"],
+    ["arr_delay","Versp. Ankunft"],["delay_measure","Versp. gewertet"],["from_station","Start"],
+    ["to_station","Ziel"],["final_destination_station","Endziel"],["flags","Hinweis"]
+  ];
+  const thead = document.querySelector("#tbl thead");
+  thead.innerHTML = "<tr>" + cols.map(([k,label])=>{
+    const arrow = state.sort.key===k ? (state.sort.dir>0?" ▲":" ▼") : "";
+    return `<th data-key="${k}">${label}${arrow}</th>`;
+  }).join("") + "</tr>";
+  thead.querySelectorAll("th").forEach(th=>{
+    th.onclick = ()=>{ const k=th.dataset.key;
+      if(state.sort.key===k) state.sort.dir*=-1; else { state.sort.key=k; state.sort.dir=1; }
+      render(); };
+  });
+
+  const tbody = document.querySelector("#tbl tbody");
+  if(!rows.length){
+    tbody.innerHTML = `<tr><td colspan="${cols.length}" class="empty">Keine verspäteten Fahrten für diese Auswahl gefunden.</td></tr>`;
+  } else {
+    tbody.innerHTML = rows.map(t=>{
+      const flags = [];
+      if(t.cancelled) flags.push('<span class="badge cancel">Ausfall</span>');
+      if(t.is_replacement) flags.push(`<span class="badge rep">Ersatzzug${t.replaced_train_number?' für '+t.replaced_train_type+' '+t.replaced_train_number:''}</span>`);
+      if(t.dep_additional || t.arr_additional) flags.push('<span class="badge">Zusatzhalt</span>');
+      return `<tr>
+        <td><span class="badge type">${t.train_type}</span></td>
+        <td>${t.train_number}</td>
+        <td>${t.dep_planned ? fmtDate(t.dep_planned)+" "+fmtTime(t.dep_planned) : "–"}</td>
+        <td>${t.dep_actual ? fmtDate(t.dep_actual)+" "+fmtTime(t.dep_actual) : "–"}</td>
+        <td class="delay ${delayClass(t.dep_delay)}">${t.dep_delay==null?"–":(t.dep_delay>0?"+":"")+t.dep_delay}</td>
+        <td>${t.arr_planned ? fmtDate(t.arr_planned)+" "+fmtTime(t.arr_planned) : "–"}</td>
+        <td>${t.arr_actual ? fmtDate(t.arr_actual)+" "+fmtTime(t.arr_actual) : "–"}</td>
+        <td class="delay ${delayClass(t.arr_delay)}">${t.arr_delay==null?"–":(t.arr_delay>0?"+":"")+t.arr_delay}</td>
+        <td class="delay ${delayClass(t.delay_measure)}">${t.delay_measure==null?"–":t.delay_measure}</td>
+        <td>${t.from_station}</td>
+        <td>${t.to_station}</td>
+        <td>${t.final_destination_station || "–"}</td>
+        <td>${flags.join(" ")}</td>
+      </tr>`;
+    }).join("");
+  }
+  document.getElementById("results").style.display = "block";
+  document.getElementById("tableNote").textContent =
+    `${rows.length} Fahrten · Verspätung in Minuten (Ist − Soll, minutengenau; negative Werte = verfrüht) · ` +
+    `Zeiten in deutscher Ortszeit · Klick auf Spaltenkopf sortiert.`;
+}
+
+// ---------- CSV ----------
+function exportCsv(){
+  const res = state.result; if(!res) return;
+  const rows = res.trains || [];
+  const head = ["Zugart","Zugnummer","Abfahrt_Soll","Abfahrt_Ist","Verspaetung_Abfahrt_min",
+    "Ankunft_Soll","Ankunft_Ist","Verspaetung_Ankunft_min","Verspaetung_gewertet_min",
+    "Startbahnhof","Zielbahnhof","Endziel","Ausfall","Ersatzzug","Zusatzhalt"];
+  const q = v => '"' + String(v==null?"":v).replace(/"/g,'""') + '"';
+  const lines = [head.join(";")];
+  rows.forEach(t=>lines.push([
+    t.train_type,t.train_number,t.dep_planned,t.dep_actual,t.dep_delay,
+    t.arr_planned,t.arr_actual,t.arr_delay,t.delay_measure,
+    t.from_station,t.to_station,t.final_destination_station,
+    t.cancelled?"ja":"nein", t.is_replacement?"ja":"nein", (t.dep_additional||t.arr_additional)?"ja":"nein"
+  ].map(q).join(";")));
+  const blob = new Blob(["\ufeff" + lines.join("\r\n")], {type:"text/csv;charset=utf-8"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `verspaetungen_${res.params.from.replace(/\W+/g,"_")}_${res.params.to.replace(/\W+/g,"_")}_${res.range.start}_${res.range.end}.csv`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+</script>
+</body>
+</html>
