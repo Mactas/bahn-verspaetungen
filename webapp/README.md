@@ -1,4 +1,4 @@
-# Verspätungs-Browsertool: Bahnstrecke → verspätete Züge
+# DB Verspätungsfinder
 
 Browsertool, das für eine wählbare Bahnstrecke (Startbahnhof → Zielbahnhof) alle
 verspäteten **ICE/IC**-Fahrten in einem frei wählbaren Datumsbereich auflistet.
@@ -28,7 +28,7 @@ auf denselben Monat sind danach lokal und dauern 1–2 s.
 |---|---|
 | Startbahnhof / Zielbahnhof | Autocomplete über ~5.250 Bahnhöfe (inkl. aller EVA-Nummern je Name) |
 | Von / Bis Datum | Zeitraum; es zählt die **geplante Abfahrt** am Startbahnhof (deutsche Ortszeit) |
-| Mindestverspätung | Filter für die Liste (Standard 1 min) |
+| Mindestverspätung | Filter für die Liste (Standard 60 min) |
 | Wertung | `max(Ankunft, Abfahrt)`, `Ankunft am Ziel` oder `Abfahrt am Start` |
 | Zugarten | ICE, IC, EC, ECE, RJ, RJX, FLX, NJ, EN, TGV |
 | auch ausgefallene Halte | Ausfälle (Ankunft oder Abfahrt `canceled`) mit auflisten |
@@ -36,6 +36,12 @@ auf denselben Monat sind danach lokal und dauern 1–2 s.
 Ergebnis: Statistik-Karten (Fahrten, gelistete Verspätungen, Ausfälle, Mittel/Median/P90/Max,
 Anteil ≤ 6 min), sortierbare Tabelle mit Soll-/Ist-Zeiten, Verspätung in Minuten,
 Endziel und Hinweisen (Ausfall, Ersatzzug, Zusatzhalt) sowie **CSV-Export**.
+
+## Oberfläche
+
+Angelehnt an das Erscheinungsbild der Deutschen Bahn: weiße Flächen, DB-Rot (`#f01414`)
+für Aktionen und Akzente, dunkle Typografie auf hellem Grund, eckige Karten mit feinen
+Rahmen. Der Kopfbereich zeigt ein DB-Signet neben dem Namen **DB Verspätungsfinder**.
 
 ## Datenquelle wählen (Hugging Face / Mobilithek)
 
@@ -106,6 +112,7 @@ den Server (die Standalone-HTML nutzt dafür den Server, einstellbar über „Se
 | `GET` | `/api/job/{id}` | Fortschritt (`progress`, `message`, `status`) |
 | `GET` | `/api/job/{id}/result` | Ergebnis (JSON) |
 | `POST` | `/api/mobilithek/status` | Mobilithek-Login + Freigabe prüfen |
+| `GET` | `/api/fahrgastrechte/vorlage` | offizielles DB-Formular als PDF |
 
 Beispiel:
 
@@ -152,8 +159,10 @@ Hugging Face (HTTP-Range-Requests mit hyparquet, eingebettet) und rechnet lokal.
 |---|---|
 | `core.py` | Stationssuche, Monats-Download, DuckDB-Abfrage, Statistik, Lückenwarnung |
 | `mobilithek.py` | Mobilithek-Anbindung (Login, Download, Normalisierung) |
+| `fgform.py` | lädt die DB-Formular-Vorlage von der offiziellen URL |
 | `app.py` | FastAPI-Server, Job-Verwaltung, API-Endpunkte |
 | `static/index.html` | Weboberfläche (Vanilla JS, kein Build) |
+| `static/fahrgastrechte.js` | Formular ausfüllen (gemeinsam mit der Standalone-Variante) |
 | `build_stations.py` | erzeugt `stations.json` (Bahnhofsindex) |
 | `stations.json` | Bahnhofsindex (~5.250 Namen mit EVA-Listen), generiert |
 | `cache/` | heruntergeladene Monats-Parquet-Dateien, generiert |
