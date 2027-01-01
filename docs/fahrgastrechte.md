@@ -1,0 +1,74 @@
+# Fahrgastrechte: automatisch ausgefülltes Formular
+
+Das Tool füllt das **offizielle DB-Fahrgastrechte-Formular** automatisch aus und lädt es
+herunter. Grundlage ist die Recherche in `Fahrgastrechte_Automatisierung_Recherche.md`
+und das Referenzskript `fahrgastrechte_form.py`.
+
+## Was das Tool kann – und was nicht
+
+| | |
+|---|---|
+| **Kann** | Das PDF-Formular vollständig ausfüllen (60 AcroForm-Felder), für eine einzelne Fahrt oder alle anspruchsberechtigten Fahrten auf einmal; Anspruch berechnen (25 % ab 60 min, 50 % ab 120 min, 4-€-Mindestbetrag) |
+| **Kann nicht** | Die **Unterschrift** leisten (Feld `signature` bleibt leer), **Belege** beilegen, den Antrag **einreichen**. Die DB hat kein öffentliches API dafür; die Einreichung läuft über Post, Reisezentrum oder EU-Formular per E-Mail. |
+
+## Bedienung
+
+1. **Angaben einmalig eintragen** (Abschnitt „Fahrgastrechte-Formular“ auf der Seite):
+   - *Person*: Anrede, Titel, Vor-/Nachname, Straße + Hausnr., PLZ, Wohnort, Staat, Telefon, E-Mail
+   - *Ticket*: digitales Ticket (Auftragsnummer), BahnCard 100 (+ Geburtsdatum), Zeitkarte,
+     BahnBonus, anderes Ticket
+   - *Entschädigung*: Geldauszahlung (Kontoinhaber, IBAN, BIC) oder Gutschein
+   - *Optional*: Aktenzeichen, Fahrpreis (für die Anspruchsberechnung), Zusatzausgaben
+     (Zusatzticket, Taxi, Übernachtung), Reservierung/Fahrrad, Sonstiges, Datum
+2. **„Angaben speichern“** – die Daten werden als Cookie `fgdata` (ein Jahr) und zusätzlich
+   in `localStorage` gespeichert. „Gespeicherte Angaben löschen“ räumt beides weg.
+3. **Abfrage starten** – die Mindestverspätung ist standardmäßig **60 min**.
+4. In der Ergebnistabelle auf **„PDF“** klicken (nur bei Fahrten mit ≥ 60 min Verspätung oder
+   Ausfall sichtbar) oder **„Fahrgastrechte-PDFs“** für alle auf einmal. Die Datei heißt
+   `fahrgastrechte_ice2812_2026-11-03.pdf` und wird direkt heruntergeladen.
+
+## Wie es technisch funktioniert
+
+- **PDF-Bibliothek:** [pdf-lib](https://pdf-lib.js.org/) (MIT), im Browser gebündelt als
+  `window.PDFLib`. Kein Server nötig – das funktioniert auch per `file://` und auf GitHub Pages.
+- **Formular-Vorlage:** `webapp/static/fahrgastrechte_formular_vorlage.pdf`
+  (Original, Formular 2025 / ME 08/25). In der Standalone-Datei als base64 eingebettet,
+  in der Server-Variante als statische Datei geladen.
+- **Gemeinsames Modul:** `webapp/static/fahrgastrechte.js` (`window.FGForm`) wird von **beiden**
+  Varianten genutzt: `buildData()` baut die Formulardaten aus Fahrt + Person, `fill()` füllt
+  das PDF, `entitlement()` rechnet den Anspruch, `savePersonal()`/`loadPersonal()` kümmern
+  sich um Cookie + localStorage.
+
+### Drei Fallstricke aus der Recherche (im Code berücksichtigt)
+
+1. **Datum/Zeit sind gestückelt** – `planned_day/-month/-year` (Jahr **2-stellig**, 2026 → `26`)
+   und `_hours`/`_minutes`. `splitDate()`/`splitTime()` in `fahrgastrechte.js` erledigen das.
+2. **MaxLen** – der PDF-Reader schneidet Überlanges stillschweigend ab. `clamp()` kürzt vorab
+   auf die Feldlänge (z. B. IBAN 34, BIC 11, PLZ 5, Straße 33).
+3. **Radio-Optionen** – pdf-lib liefert die Beschriftungen bereits ohne `#xx`-Escapes, deshalb
+   werden sie exakt über `RADIO[...]` gesetzt (z. B. „Geldauszahlung/Überweisung“).
+
+### Anspruchsberechnung
+
+| Verspätung am Ziel | Entschädigung |
+|---|---|
+| < 60 min | kein Anspruch |
+| 60–119 min | 25 % des Fahrpreises |
+| ≥ 120 min | 50 % des Fahrpreises |
+
+Beträge unter **4 €** werden nicht ausgezahlt (Hinweis in der Statuszeile). Bei Ausfall
+(„Reise nicht angetreten“) wird `journey = nicht_angetreten` gesetzt und die tatsächliche
+Ankunft leer gelassen.
+
+## Datenschutz
+
+Die Personendaten verlassen den Browser **nicht**: kein Server-Aufruf, keine Logs. Sie liegen
+im Cookie `fgdata` (base64-kodiertes JSON, `max-age` 1 Jahr, `SameSite=Lax`) und in
+`localStorage['fgdata']` – der Rückfall greift vor allem bei `file://` und gesperrten Cookies.
+Auf einem geteilten Rechner „Gespeicherte Angaben löschen“ klicken.
+
+## Rechtlicher Hinweis
+
+Die automatisierte *Verarbeitung* passiert beim Servicecenter Fahrgastrechte (DB Dialog GmbH),
+nicht beim Antragsteller. Das Formular muss unterschrieben werden; wer fremde Anträge
+einreicht, braucht eine Vollmacht. Frist: **12 Monate** nach Ablauf der Gültigkeit der Fahrkarte.

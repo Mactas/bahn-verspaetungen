@@ -34,4 +34,5 @@ jobs:
         run: |
           node --check webapp/standalone/browser-core.js
           node --check webapp/standalone/selftest.mjs
+          node --check webapp/static/fahrgastrechte.js
           echo "JS OK"
