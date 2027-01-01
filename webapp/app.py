@@ -15,7 +15,7 @@ import uuid
 from datetime import date
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
@@ -226,6 +226,22 @@ def api_mobilithek_status(payload: dict):
 # ---------------------------------------------------------------------------
 
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
+
+
+@app.get("/api/fahrgastrechte/vorlage")
+def fg_vorlage():
+    """Liefert das offizielle DB-Formular (Vorlage) als PDF.
+
+    Die Datei liegt nicht im Repository (~92 kB, fremdes Dokument) und wird beim
+    ersten Aufruf von der offiziellen URL geladen (siehe fgform.py).
+    """
+    import fgform
+    try:
+        data = fgform.template_bytes()
+    except RuntimeError as exc:
+        raise HTTPException(503, str(exc))
+    return Response(content=data, media_type="application/pdf",
+                    headers={"Cache-Control": "public, max-age=86400"})
 
 
 @app.get("/")

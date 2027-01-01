@@ -12,6 +12,11 @@ cache/
 webapp/stations.json
 webapp/standalone/hyparquet.bundle.js
 webapp/standalone/verspaetungen_browser.html
+webapp/static/pdf-lib.bundle.js
+
+# Formular-Vorlage der DB (fremdes Dokument, ~92 kB) – wird bei Bedarf von der
+# offiziellen URL geladen (webapp/fgform.py)
+webapp/static/fahrgastrechte_formular_vorlage.pdf
 
 # --- Python ---------------------------------------------------------------
 __pycache__/
