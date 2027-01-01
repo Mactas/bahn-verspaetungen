@@ -5,6 +5,9 @@ verspäteten **ICE/IC**-Fahrten in einem frei wählbaren Datumsbereich auflistet
 Es gibt zwei Varianten mit identischen Ergebnissen – eine Server-Variante und eine
 eigenständige HTML-Datei, die per Doppelklick im Browser läuft.
 
+**Direkt im Browser nutzbar:** <https://mactas.github.io/bahn-verspaetungen/>
+(GitHub Pages, ohne Installation – Quelle ist dort Hugging Face).
+
 ## Schnellstart
 
 **A) Eigenständige HTML-Datei** – kein Server, nichts zu installieren:
@@ -20,8 +23,9 @@ xdg-open webapp/standalone/verspaetungen_browser.html
 Die gebaute Datei wird nicht eingecheckt (siehe `.gitignore`), sondern lokal oder per
 GitHub-Action erzeugt – der Bahnhofsindex kommt aus den Monatsdateien und die Bibliothek
 wird gebündelt. Der Workflow `.github/workflows/build-artefakte.yml` (auch manuell startbar)
-legt das Ergebnis als Artefakt `standalone-html` ab; `.github/workflows/ci.yml` prüft bei
-jedem Push die Syntax von Python und JavaScript.
+legt das Ergebnis als Artefakt `standalone-html` ab **und veröffentlicht es auf GitHub Pages**
+(`mactas.github.io/bahn-verspaetungen/`). `.github/workflows/ci.yml` prüft bei jedem Push die
+Syntax von Python und JavaScript.
 
 **B) Server-Variante** – schneller bei großen Zeiträumen, nötig für die Mobilithek-Quelle:
 
@@ -65,6 +69,7 @@ Ortszeit. Details, Schema und Grenzen: siehe [webapp/README.md](webapp/README.md
 |---|---|---|
 | **Server** (`webapp/`) | `uvicorn app:app` → http://localhost:8000 | lange Zeiträume (Monatsdatei einmal laden, dann 1–2 s je Abfrage), Mobilithek |
 | **Eigenständige HTML** (`webapp/standalone/`) | `verspaetungen_browser.html` öffnen | ohne Installation, für Zeiträume bis ~10 Tage |
+| **GitHub Pages** | <https://mactas.github.io/bahn-verspaetungen/> | direkt im Browser, ohne Installation (nur Hugging Face) |
 
 Im Browser gelesen wird per HTTP-Range-Requests (nur die Row-Groups, deren
 Zeitstatistiken das Fenster überlappen). Gemessen: 1 Tag ≈ 15 MB/8 s, 3 Tage ≈ 38 MB/24 s,
@@ -96,7 +101,7 @@ docs/
   quellen.md             Schema, Fallstricke, Grenzen der Datenquellen
 .github/workflows/
   ci.yml                 Syntaxprüfung (Python + JavaScript)
-  build-artefakte.yml    baut die generierten Artefakte
+  build-artefakte.yml    baut die Artefakte + GitHub-Pages-Deploy
 requirements.txt         Python-Abhängigkeiten der Server-Variante
 ```
 
@@ -113,7 +118,8 @@ Nicht im Repository, weil generiert (oder zu groß):
 
 Mobilithek-Zugangsdaten werden **nie gespeichert**: Sie werden pro Anfrage an den Server
 geschickt, nur im Speicher für den OAuth2-Login verwendet und weder protokolliert noch auf
-Platte geschrieben. Die Oberfläche hat dafür eigene Eingabefelder.
+Platte geschrieben. Die Oberfläche hat dafür eigene Eingabefelder. Auf der gehosteten
+Pages-Seite ist die Mobilithek-Quelle ausgeblendet (sie braucht den Server).
 
 ## Lizenz & Credits
 

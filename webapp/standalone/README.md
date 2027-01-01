@@ -20,8 +20,10 @@ xdg-open webapp/standalone/verspaetungen_browser.html
 ```
 
 Alternativ erzeugt der Server `stations.json` beim ersten Start selbst. Der Workflow
-`.github/workflows/build-artefakte.yml` baut die Datei (auch manuell startbar) und legt sie
-als Artefakt `standalone-html` ab.
+`.github/workflows/build-artefakte.yml` baut die Datei (auch manuell startbar), legt sie
+als Artefakt `standalone-html` ab und veröffentlicht sie auf GitHub Pages:
+<https://mactas.github.io/bahn-verspaetungen/>. Auf der gehosteten Seite ist die
+Mobilithek-Quelle ausgeblendet (sie braucht den lokalen Server, kein CORS).
 
 Voraussetzung: Internetzugang zu `huggingface.co` (Datenquelle). Alles andere – Bibliothek,
 Bahnhofsliste, Logik – steckt in der Datei.
@@ -49,6 +51,9 @@ Die Mobilithek-API sendet **keine CORS-Header** – ein reiner Browser-Aufruf is
 möglich; die HTML-Datei nutzt für diese Quelle den Server. Die Server-Adresse ist im Feld
 „Server-Adresse“ einstellbar (Standard `http://localhost:8000`). Zugangsdaten werden nur pro
 Anfrage übertragen und **nicht gespeichert** (weder in der Datei noch im Server).
+
+**Gehostet (GitHub Pages):** Dort ist die Mobilithek-Quelle ausgeblendet, weil kein Server
+zur Verfügung steht – es bleibt bei Hugging Face, was die Seite identisch bedient.
 
 ### Datenmengen (gemessen, 1 Gbit/s-Anbindung)
 
