@@ -159,6 +159,8 @@
       </p>
     </div>
 
+    <p class="hint" id="hostedNote" style="display:none;margin-top:10px"></p>
+
     <div class="actions">
       <button id="run">Verspätete Züge anzeigen</button>
       <button id="abort" class="secondary" style="display:none">Abbrechen</button>
@@ -252,8 +254,36 @@
     document.getElementById("abort").onclick = ()=>{ state.abort = true; };
     document.getElementById("source").onchange = onSourceChange;
     document.getElementById("mobCheck").onclick = checkMobilithek;
+    setupHostedMode();
     onSourceChange();
   })();
+
+  // ---------- Gehosteter Betrieb (GitHub Pages, https) ----------
+  // Dort gibt es keinen lokalen Server: die Mobilithek-Quelle (kein CORS) fällt weg.
+  function isHosted(){
+    if(location.protocol !== "http:" && location.protocol !== "https:") return false;   // file://
+    const h = location.hostname;
+    return !(h === "localhost" || h === "127.0.0.1" || h === "::1");                     // lokaler Server
+  }
+
+  function setupHostedMode(){
+    if(!isHosted()) return;
+    const sel = document.getElementById("source");
+    const mob = [...sel.options].find(o => o.value === "mobilithek");
+    if(mob) mob.remove();
+    sel.disabled = false;
+    document.getElementById("mobBox").style.display = "none";
+    const srv = document.getElementById("serverUrl");
+    if(srv && srv.closest("div")) srv.closest("div").style.display = "none";
+    const box = document.getElementById("hostedNote");
+    if(box){
+      box.style.display = "";
+      box.innerHTML = "Diese Seite läuft ohne Server. Es wird die Quelle <b>Hugging Face</b> gelesen " +
+        "(direkt im Browser per Range-Requests). Die Mobilithek-Quelle braucht den Server " +
+        "(kein CORS) und steht deshalb hier nicht zur Verfügung – lokal gestartet " +
+        "(<code>uvicorn app:app</code>) ist sie verfügbar.";
+    }
+  }
 
   // ---------- Datenquelle ----------
   function onSourceChange(){
