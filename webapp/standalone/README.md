@@ -1,4 +1,4 @@
-# Eigenständige HTML-Version (Browsertool ohne Server)
+# DB Verspätungsfinder – eigenständige HTML-Version
 
 `verspaetungen_browser.html` ist eine **einzelne Datei, die per Doppelklick** im Browser
 läuft (`file://`, kein Webserver, keine Installation). Sie beantwortet dieselbe Frage wie

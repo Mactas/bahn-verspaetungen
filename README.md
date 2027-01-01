@@ -1,4 +1,4 @@
-# Bahnstrecke: verspätete Züge (ICE/IC)
+# DB Verspätungsfinder
 
 Browsertool, das für eine wählbare Bahnstrecke (Startbahnhof → Zielbahnhof) alle
 verspäteten **ICE/IC**-Fahrten in einem frei wählbaren Datumsbereich auflistet.
@@ -125,6 +125,16 @@ Nicht im Repository, weil generiert (oder zu groß):
 | `webapp/static/pdf-lib.bundle.js` | ~440 kB | `python3 webapp/standalone/build.py --rebuild-lib` |
 | `webapp/static/fahrgastrechte_formular_vorlage.pdf` | ~92 kB | `python3 webapp/fgform.py` (lädt das DB-Formular) |
 | `webapp/cache/` | bis ~700 MB | automatisch beim ersten Abruf |
+
+## Oberfläche
+
+Die Oberfläche ist an das Erscheinungsbild der Deutschen Bahn angelehnt: weiße Flächen,
+DB-Rot (`#f01414`) für Aktionen und Akzente, dunkle Typografie auf hellem Grund und
+eckige Karten mit feinen Rahmen. Der Kopfbereich zeigt das DB-Signet neben dem Namen
+**DB Verspätungsfinder**.
+
+Im Quelltext der Seite steckt außerdem ein kleiner Gruß (als HTML-Kommentar und in der
+Browser-Konsole).
 
 ## Fahrgastrechte-Formular
 
