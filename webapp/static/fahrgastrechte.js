@@ -7,6 +7,8 @@
  * Wichtig (aus der Recherche):
  *   - Datum/Zeit sind gestückelt (planned_day/-month/-year, 2-stelliges Jahr).
  *   - Werte über MaxLen schneidet der Reader ab -> wir kürzen vorab.
+ *   - Comb-Felder verlieren in pdf.js die Leerzeichen -> /AP entfernen +
+ *     NeedAppearances (siehe fill()).
  *   - Das Feld `signature` (/Sig) bleibt leer: Unterschrift nur von Hand.
  *
  * Verwendung:
@@ -307,6 +309,35 @@
     }
 
     form.updateFieldAppearances(font);
+
+    // Comb-Felder (40 der Textfelder, u. a. Bahnhof, Name, IBAN): Appearance
+    // wieder verwerfen und stattdessen NeedAppearances setzen.
+    //
+    // Grund: pdf.js (Firefox) holt den anzuzeigenden Text aus dem
+    // Appearance-Stream und entfernt bei Comb-Feldern jeden Weißraum
+    // (pdf.mjs: `if (fieldFormattedValues && this.data.comb)
+    //   fieldFormattedValues = fieldFormattedValues.replaceAll(/\s+/g, '')`).
+    // Aus "Frankfurt (Main) Hbf" wird so "Frankfurt(Main)Hbf" – die Wörter
+    // rutschen in der Zellenreihe zusammen und der Rest steht in falschen Zellen.
+    // Ohne Appearance zeichnet der Viewer das Feld selbst: das Comb-Gitter bleibt,
+    // die Leerzeichen stimmen.
+    let stripped = 0;
+    for (const field of form.getFields()) {
+      // Kein `constructor.name`-Vergleich: im minifizierten Bundle heißt die
+      // Klasse nur noch "t". Stattdessen auf die Methode prüfen.
+      if (typeof field.isCombed !== 'function' || !field.isCombed()) continue;
+      for (const widget of field.acroField.getWidgets()) {
+        if (widget.dict.has(PL.PDFName.of('AP'))) {
+          widget.dict.delete(PL.PDFName.of('AP'));
+          stripped++;
+        }
+      }
+    }
+    if (stripped) {
+      const acroForm = doc.catalog.AcroForm();
+      if (acroForm) acroForm.set(PL.PDFName.of('NeedAppearances'), PL.PDFBool.True);
+    }
+
     return doc.save();
   }
 
