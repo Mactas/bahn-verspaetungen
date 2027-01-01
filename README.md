@@ -60,7 +60,7 @@ unter `webapp/cache/` zwischengespeichert (nicht im Repository).
 
 | Quelle | Zeitraum | Zugang | Lizenz |
 |---|---|---|---|
-| **Hugging Face** – [piebro/deutsche-bahn-data](https://huggingface.co/datasets/piebro/deutsche-bahn-data) | 2024-07 … 2026-11, monatlich | keiner | CC BY 4.0 |
+| **Hugging Face** – [piebro/deutsche-bahn-data](https://huggingface.co/datasets/piebro/deutsche-bahn-data) | wird abgerufen (derzeit 2024-07 … 2026-11, monatlich) | keiner | CC BY 4.0 |
 | **Mobilithek** – Offer `938616012299546624` (Bahn-Vorhersage) | 2021-09 … 2025, Jahres-Archive (~56 GB) | Mobilithek-Login + freigegebenes Abonnement | ODbL |
 
 Die Daten stammen ursprünglich aus der DB Timetables-API; Zeitstempel sind deutsche
@@ -133,8 +133,14 @@ DB-Rot (`#f01414`) für Aktionen und Akzente, dunkle Typografie auf hellem Grund
 eckige Karten mit feinen Rahmen. Der Kopfbereich zeigt das DB-Signet neben dem Namen
 **DB Verspätungsfinder**.
 
-Im Quelltext der Seite steckt außerdem ein kleiner Gruß (als HTML-Kommentar und in der
-Browser-Konsole).
+Der **Zeitraum der Datenquelle** (z. B. „2024-07 … 2026-11") wird nicht fest verdrahtet,
+sondern beim Laden über die Hugging-Face-API bzw. `GET /api/meta` ermittelt und im
+Datenquellen-Label sowie im Hinweistext angezeigt.
+
+Außerdem gibt es eine **Widmung**: der Button *Widmung* rechts neben „Verspätete Züge
+anzeigen" öffnet ein Overlay-Fenster; es schließt per Schließen-Button, Klick auf den
+Hintergrund oder Escape. Derselbe Text steckt zusätzlich als HTML-Kommentar und in der
+Browser-Konsole.
 
 ## Fahrgastrechte-Formular
 
