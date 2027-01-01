@@ -1,4 +1,4 @@
-"""FastAPI-Server für das Verspätungs-Browsertool.
+"""FastAPI-Server für den DB Verspätungsfinder.
 
 Start:
     cd webapp
@@ -24,7 +24,7 @@ from pydantic import BaseModel, Field
 import core
 
 BASE_DIR = Path(__file__).resolve().parent
-app = FastAPI(title="Bahnstrecke: verspätete Züge", version="1.1")
+app = FastAPI(title="DB Verspätungsfinder", version="1.1")
 
 # Die eigenständige HTML-Datei (standalone/, Origin "null" bei file://) soll die
 # Mobilithek-Quelle über diesen Server nutzen können; Hugging Face läuft direkt im Browser.
