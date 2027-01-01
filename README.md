@@ -17,8 +17,11 @@ python3 webapp/standalone/build.py --rebuild-lib
 xdg-open webapp/standalone/verspaetungen_browser.html
 ```
 
-Die gebaute Datei wird nicht eingecheckt (siehe `.gitignore`), sondern lokal oder in der CI
-erzeugt – der Bahnhofsindex kommt aus den Monatsdateien und die Bibliothek wird gebündelt.
+Die gebaute Datei wird nicht eingecheckt (siehe `.gitignore`), sondern lokal oder per
+GitHub-Action erzeugt – der Bahnhofsindex kommt aus den Monatsdateien und die Bibliothek
+wird gebündelt. Der Workflow `.github/workflows/build-artefakte.yml` (auch manuell startbar)
+legt das Ergebnis als Artefakt `standalone-html` ab; `.github/workflows/ci.yml` prüft bei
+jedem Push die Syntax von Python und JavaScript.
 
 **B) Server-Variante** – schneller bei großen Zeiträumen, nötig für die Mobilithek-Quelle:
 
@@ -91,6 +94,9 @@ webapp/
     selftest.mjs         Browser-Selbsttest (headless Chromium)
 docs/
   quellen.md             Schema, Fallstricke, Grenzen der Datenquellen
+.github/workflows/
+  ci.yml                 Syntaxprüfung (Python + JavaScript)
+  build-artefakte.yml    baut die generierten Artefakte
 requirements.txt         Python-Abhängigkeiten der Server-Variante
 ```
 
