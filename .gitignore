@@ -43,3 +43,7 @@ Thumbs.db
 .env
 .env.*
 !.env.example
+
+# --- Internes Arbeitswissen (NICHT veröffentlichen) -----------------------
+# Wird lokal gepflegt und bleibt aus dem Repository heraus.
+AGENTS.md

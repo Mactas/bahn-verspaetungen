@@ -10,7 +10,7 @@ name: Artefakte bauen
 #
 # Ergebnis:
 #   1. Workflow-Artefakt "standalone-html" zum Download
-#   2. GitHub Pages: https://mactas.github.io/bahn-verspaetungen/
+#   2. GitHub Pages: https://verspätungsfinder.jofko.space/
 #      (die gebaute Einzeldatei liegt dort als index.html)
 
 on:

@@ -5,7 +5,7 @@ verspäteten **ICE/IC**-Fahrten in einem frei wählbaren Datumsbereich auflistet
 Es gibt zwei Varianten mit identischen Ergebnissen – eine Server-Variante und eine
 eigenständige HTML-Datei, die per Doppelklick im Browser läuft.
 
-**Direkt im Browser nutzbar:** <https://mactas.github.io/bahn-verspaetungen/>
+**Direkt im Browser nutzbar:** <https://verspätungsfinder.jofko.space/>
 (GitHub Pages, ohne Installation – Quelle ist dort Hugging Face).
 
 ## Schnellstart
@@ -24,7 +24,7 @@ Die gebaute Datei wird nicht eingecheckt (siehe `.gitignore`), sondern lokal ode
 GitHub-Action erzeugt – der Bahnhofsindex kommt aus den Monatsdateien und die Bibliothek
 wird gebündelt. Der Workflow `.github/workflows/build-artefakte.yml` (auch manuell startbar)
 legt das Ergebnis als Artefakt `standalone-html` ab **und veröffentlicht es auf GitHub Pages**
-(`mactas.github.io/bahn-verspaetungen/`). `.github/workflows/ci.yml` prüft bei jedem Push die
+(eigene Domain, siehe Abschnitt „Hosting“). `.github/workflows/ci.yml` prüft bei jedem Push die
 Syntax von Python und JavaScript.
 
 **B) Server-Variante** – schneller bei großen Zeiträumen, nötig für die Mobilithek-Quelle:
@@ -73,7 +73,7 @@ Ortszeit. Details, Schema und Grenzen: siehe [webapp/README.md](webapp/README.md
 |---|---|---|
 | **Server** (`webapp/`) | `uvicorn app:app` → http://localhost:8000 | lange Zeiträume (Monatsdatei einmal laden, dann 1–2 s je Abfrage), Mobilithek |
 | **Eigenständige HTML** (`webapp/standalone/`) | `verspaetungen_browser.html` öffnen | ohne Installation, für Zeiträume bis ~10 Tage |
-| **GitHub Pages** | <https://mactas.github.io/bahn-verspaetungen/> | direkt im Browser, ohne Installation (nur Hugging Face) |
+| **GitHub Pages** | <https://verspätungsfinder.jofko.space/> | direkt im Browser, ohne Installation (nur Hugging Face) |
 
 Im Browser gelesen wird per HTTP-Range-Requests (nur die Row-Groups, deren
 Zeitstatistiken das Fenster überlappen). Gemessen: 1 Tag ≈ 15 MB/8 s, 3 Tage ≈ 38 MB/24 s,
@@ -125,6 +125,19 @@ Nicht im Repository, weil generiert (oder zu groß):
 | `webapp/static/pdf-lib.bundle.js` | ~440 kB | `python3 webapp/standalone/build.py --rebuild-lib` |
 | `webapp/static/fahrgastrechte_formular_vorlage.pdf` | ~92 kB | `python3 webapp/fgform.py` (lädt das DB-Formular) |
 | `webapp/cache/` | bis ~700 MB | automatisch beim ersten Abruf |
+
+## Hosting
+
+Die gehostete Fassung läuft auf **GitHub Pages** unter der eigenen Domain
+**<https://verspätungsfinder.jofko.space/>** (IDN, Punycode
+`xn--versptungsfinder-znb.jofko.space`). Der Workflow baut die Einzeldatei, legt sie als
+`index.html` ab und deployt sie; die Domain ist in den Repository-Settings unter
+*Settings → Pages → Custom domain* gesetzt (kein `CNAME`-File im Repository, weil über
+einen eigenen Actions-Workflow veröffentlicht wird).
+
+DNS: `CNAME verspätungsfinder → mactas.github.io` (bei Cloudflare; Proxy **aus**, sonst
+SSL/TLS auf *Full (strict)*). GitHub-Pages-IPs für Apex-Domains:
+`185.199.108.153`, `185.199.109.153`, `185.199.110.153`, `185.199.111.153`.
 
 ## Oberfläche
 

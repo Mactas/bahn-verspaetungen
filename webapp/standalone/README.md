@@ -22,7 +22,7 @@ xdg-open webapp/standalone/verspaetungen_browser.html
 Alternativ erzeugt der Server `stations.json` beim ersten Start selbst. Der Workflow
 `.github/workflows/build-artefakte.yml` baut die Datei (auch manuell startbar), legt sie
 als Artefakt `standalone-html` ab und veröffentlicht sie auf GitHub Pages:
-<https://mactas.github.io/bahn-verspaetungen/>. Auf der gehosteten Seite ist die
+<https://verspätungsfinder.jofko.space/>. Auf der gehosteten Seite ist die
 Mobilithek-Quelle ausgeblendet (sie braucht den lokalen Server, kein CORS).
 
 Voraussetzung: Internetzugang zu `huggingface.co` (Datenquelle). Alles andere – Bibliothek,
