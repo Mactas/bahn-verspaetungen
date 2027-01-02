@@ -137,10 +137,9 @@ Der **Zeitraum der Datenquelle** (z. B. „2024-07 … 2026-11") wird nicht fest
 sondern beim Laden über die Hugging-Face-API bzw. `GET /api/meta` ermittelt und im
 Datenquellen-Label sowie im Hinweistext angezeigt.
 
-Außerdem gibt es eine **Widmung**: der Button *Widmung* rechts neben „Verspätete Züge
-anzeigen" öffnet ein Overlay-Fenster; es schließt per Schließen-Button, Klick auf den
-Hintergrund oder Escape. Derselbe Text steckt zusätzlich als HTML-Kommentar und in der
-Browser-Konsole.
+Außerdem gibt es eine **Widmung**: der Button *Widmung* in der Fußzeile öffnet ein
+Overlay-Fenster; es schließt per Schließen-Button, Klick auf den Hintergrund oder Escape.
+Derselbe Text steckt zusätzlich als HTML-Kommentar und in der Browser-Konsole.
 
 ## Fahrgastrechte-Formular
 

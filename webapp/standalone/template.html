@@ -90,6 +90,10 @@
   .fg-tag{font-size:11px;color:var(--ok)}
   .kbd{font-size:11px;color:var(--muted)}
 
+  footer .footer-inner{display:flex;gap:16px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap}
+  footer .footer-text{flex:1 1 320px;min-width:0}
+  footer #dedicationBtn{flex:0 0 auto}
+
   /* Widmung (Overlay) */
   .modal-overlay{position:fixed;inset:0;background:rgba(26,26,26,.45);display:flex;
     align-items:center;justify-content:center;padding:20px;z-index:200}
@@ -198,7 +202,6 @@
       <button id="run">Verspätete Züge anzeigen</button>
       <button id="abort" class="secondary" style="display:none">Abbrechen</button>
       <label class="chip" style="cursor:pointer"><input type="checkbox" id="cancel" style="margin:0" /> auch ausgefallene Halte</label>
-      <button class="secondary" id="dedicationBtn" type="button" style="margin-left:auto" title="Widmung anzeigen">Widmung</button>
       <div class="progress-wrap" id="progWrap">
         <div class="progress"><div id="progBar"></div></div>
         <div class="progress-note" id="progNote">…</div>
@@ -403,12 +406,15 @@
 </div>
 
 <footer>
-  Quellen: <a href="https://huggingface.co/datasets/piebro/deutsche-bahn-data" target="_blank" rel="noopener">piebro/deutsche-bahn-data</a>
+  <div class="footer-inner">
+    <div class="footer-text">Quellen: <a href="https://huggingface.co/datasets/piebro/deutsche-bahn-data" target="_blank" rel="noopener">piebro/deutsche-bahn-data</a>
   (CC BY 4.0, DB-Timetables-API, monatlich ab 2024-07 – direkt im Browser gelesen) und
   <a href="https://mobilithek.info/offers/938616012299546624" target="_blank" rel="noopener">Mobilithek: Geparste Zugverspätungen</a>
   (ODbL, Bahn-Vorhersage / DB / Trainline / DELFI, Jahres-Archive ab 2021 – über den Server).
   Parquet-Zugriff im Browser mit <a href="https://github.com/hyparam/hyparquet" target="_blank" rel="noopener">hyparquet</a> (MIT).
-  Alle Berechnungen laufen lokal; Mobilithek-Zugangsdaten werden nie gespeichert.
+  Alle Berechnungen laufen lokal; Mobilithek-Zugangsdaten werden nie gespeichert.</div>
+    <button class="secondary tiny" id="dedicationBtn" type="button" title="Widmung anzeigen">Widmung</button>
+  </div>
 </footer>
 
 <script>/*__HY__*/</script>
